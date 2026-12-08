@@ -129,6 +129,7 @@ public class SettingsPage : BaseContentPage
 		((DefinitionCollection<RowDefinition>)grid.GetValue(Grid.RowDefinitionsProperty)).Add(rowDefinition10);
 		((DefinitionCollection<RowDefinition>)grid.GetValue(Grid.RowDefinitionsProperty)).Add(new RowDefinition { Height = GridLength.Auto });
 		((DefinitionCollection<RowDefinition>)grid.GetValue(Grid.RowDefinitionsProperty)).Add(new RowDefinition { Height = GridLength.Auto });
+		((DefinitionCollection<RowDefinition>)grid.GetValue(Grid.RowDefinitionsProperty)).Add(new RowDefinition { Height = GridLength.Auto });
 		label.SetValue(Grid.RowProperty, 0);
 		label.SetValue(Label.TextProperty, "Настройки");
 		BindableProperty fontSizeProperty = Label.FontSizeProperty;
@@ -598,6 +599,50 @@ public class SettingsPage : BaseContentPage
 		sbpCard.Content = sbpCardStack;
 		sbpAutoSection.Children.Add(sbpCard);
 		grid.Children.Add(sbpAutoSection);
+
+		Frame diagCard = new Frame
+		{
+			CornerRadius = 8f,
+			HasShadow = false,
+			Padding = new Thickness(12.0),
+			Margin = new Thickness(0.0, 10.0, 0.0, 0.0),
+			BackgroundColor = Color.FromHex("#F2F2F2"),
+			BorderColor = Color.Transparent
+		};
+		Grid diagRow = new Grid
+		{
+			ColumnDefinitions = new ColumnDefinitionCollection
+			{
+				new ColumnDefinition { Width = GridLength.Star },
+				new ColumnDefinition { Width = GridLength.Auto }
+			}
+		};
+		StackLayout diagText = new StackLayout { Spacing = 2.0 };
+		diagText.Children.Add(new Label
+		{
+			Text = "Подробный журнал (диагностика)",
+			FontFamily = "Regular",
+			FontSize = Device.GetNamedSize(NamedSize.Small, typeof(Label)),
+			TextColor = Color.Black
+		});
+		diagText.Children.Add(new Label
+		{
+			Text = "Пишет в лог состояние камеры и экранов для поиска ошибок. Включайте только на время отладки.",
+			FontSize = Device.GetNamedSize(NamedSize.Micro, typeof(Label)),
+			TextColor = Color.FromHex("#444444")
+		});
+		diagRow.Children.Add(diagText);
+		Switch diagSwitch = new Switch
+		{
+			OnColor = Color.FromHex("#1E7D92"),
+			VerticalOptions = LayoutOptions.Center
+		};
+		diagSwitch.SetValue(Grid.ColumnProperty, 1);
+		diagSwitch.SetBinding(Switch.IsToggledProperty, new Binding("IsDiagLoggingEnabled", BindingMode.TwoWay));
+		diagRow.Children.Add(diagSwitch);
+		diagCard.Content = diagRow;
+		diagCard.SetValue(Grid.RowProperty, 10);
+		grid.Children.Add(diagCard);
 
 		scrollView.Content = grid;
 		grid2.Children.Add(scrollView);

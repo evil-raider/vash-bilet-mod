@@ -66,6 +66,7 @@ public class MainPage : BaseContentPage
 
 	private void OnMiniScannerDisposeRequested()
 	{
+		TransportMobileClient.Utils.Diag.Write("MainPage", "MiniScannerDisposeRequested");
 		Device.BeginInvokeOnMainThread(() =>
 		{
 			if (_miniScannerHost != null)
@@ -94,8 +95,44 @@ public class MainPage : BaseContentPage
 		Device.BeginInvokeOnMainThread(() => SetMiniScannerActive(active));
 	}
 
+	private void DiagSnapshot(string when)
+	{
+		if (!TransportMobileClient.Utils.Diag.Enabled)
+		{
+			return;
+		}
+		try
+		{
+			QrCodePreview p = _miniScannerHost?.Content as QrCodePreview;
+			TransportMobileClient.Utils.Diag.Write("MainPage", $"snapshot[{when}] page={Width:F0}x{Height:F0} host={_miniScannerHost?.Width:F0}x{_miniScannerHost?.Height:F0} hostVis={_miniScannerHost?.IsVisible} frameVis={_miniScannerFrame?.IsVisible} overlayVis={_qrFrameOverlay?.IsVisible} placeholderVis={_placeholderQrImage?.IsVisible} preview={(p == null ? "null" : $"{p.Width:F0}x{p.Height:F0} vis={p.IsVisible} bottomText={p.BottomText}")} voActive={_observedRouteVm?.IsMiniScannerActive}");
+		}
+		catch (Exception ex)
+		{
+			TransportMobileClient.Utils.Diag.Write("MainPage", "snapshot failed: " + ex.Message);
+		}
+	}
+
+	private void ScheduleDiagSnapshots(string reason)
+	{
+		if (!TransportMobileClient.Utils.Diag.Enabled)
+		{
+			return;
+		}
+		foreach (int delay in new int[4] { 0, 400, 1500, 4000 })
+		{
+			int d = delay;
+			Device.StartTimer(TimeSpan.FromMilliseconds(Math.Max(d, 1)), () =>
+			{
+				DiagSnapshot(reason + "+" + d + "ms");
+				return false;
+			});
+		}
+	}
+
 	private void SetMiniScannerActive(bool active)
 	{
+		TransportMobileClient.Utils.Diag.Write("MainPage", $"SetMiniScannerActive({active}) content={_miniScannerHost?.Content?.GetType().Name ?? "null"}");
+		ScheduleDiagSnapshots(active ? "active" : "inactive");
 		if (_miniScannerHost == null)
 		{
 			return;

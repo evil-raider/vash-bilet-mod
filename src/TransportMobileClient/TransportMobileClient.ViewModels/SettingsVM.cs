@@ -102,6 +102,22 @@ public class SettingsVM : ViewModelBase, IInitializeAsync, IDestructible
 		}
 	}
 
+	public bool IsDiagLoggingEnabled
+	{
+		get
+		{
+			return Diag.Enabled;
+		}
+		set
+		{
+			if (Diag.Enabled != value)
+			{
+				Diag.Enabled = value;
+				RaisePropertyChanged("IsDiagLoggingEnabled");
+			}
+		}
+	}
+
 	public bool IsSbpThresholdMode => !_isSbpPassMultipleMode;
 
 	public string SbpAutoThresholdText
