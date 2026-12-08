@@ -532,6 +532,34 @@ class Program
 			il.InsertAfter(stloc1, il.Create(OpCodes.Stfld, fCameraProvider));
 			il.InsertAfter(stloc1, il.Create(OpCodes.Ldloc_1));
 			il.InsertAfter(stloc1, il.Create(OpCodes.Ldarg_0));
+
+			// Wrap whole body in try { ... } catch (Exception) { } so camera provider failures never crash the app
+			{
+				var body = onStartScanning.Body;
+				var ins = body.Instructions;
+				var retI = ins.Last();
+				if (retI.OpCode != OpCodes.Ret) throw new Exception("OnStartCameraScanning: last instruction is not ret");
+				var leaveI = il.Create(OpCodes.Leave, retI);
+				var popI = il.Create(OpCodes.Pop);
+				var leave2 = il.Create(OpCodes.Leave, retI);
+				il.InsertBefore(retI, leaveI);
+				il.InsertBefore(retI, popI);
+				il.InsertBefore(retI, leave2);
+				foreach (var ii in ins)
+				{
+					if (ii == leaveI || ii == leave2 || ii == retI) continue;
+					if (ii.OpCode == OpCodes.Ret) { ii.OpCode = OpCodes.Leave; ii.Operand = retI; }
+					else if (ii.Operand == retI) { ii.Operand = leaveI; }
+				}
+				body.ExceptionHandlers.Add(new ExceptionHandler(ExceptionHandlerType.Catch)
+				{
+					CatchType = exceptionTypeRef,
+					TryStart = ins.First(),
+					TryEnd = popI,
+					HandlerStart = popI,
+					HandlerEnd = retI
+				});
+			}
 		}
 
 		// 5. Patch BindCameraToLifecycle: check _disposed || _isPaused, safe Platform.CurrentActivity is MainActivity, 2 use cases in mini mode, relayout scheduling, _lifecycleObserver tracking, Application.Context Toast guarded by !_disposed
