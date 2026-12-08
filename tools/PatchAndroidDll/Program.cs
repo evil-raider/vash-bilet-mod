@@ -275,6 +275,34 @@ class Program
 		}
 		previewType.Methods.Add(pauseMiniMethod);
 
+		// Add Watchdog(): while mini camera is resumed but not bound (_camera == null), retry StartCameraScanning every 1s
+		var watchdogMethod = new MethodDefinition("Watchdog", MethodAttributes.Private | MethodAttributes.HideBySig, mod.TypeSystem.Void);
+		{
+			var il = watchdogMethod.Body.GetILProcessor();
+			var lRet = il.Create(OpCodes.Ret);
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldfld, fDisposed));
+			il.Append(il.Create(OpCodes.Brtrue_S, lRet));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldfld, fIsPaused));
+			il.Append(il.Create(OpCodes.Brtrue_S, lRet));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldfld, fCamera));
+			il.Append(il.Create(OpCodes.Brtrue_S, lRet));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Call, startCameraScanningMethod));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldftn, watchdogMethod));
+			il.Append(il.Create(OpCodes.Newobj, actionCtor));
+			il.Append(il.Create(OpCodes.Newobj, runnableCtor));
+			il.Append(il.Create(OpCodes.Ldc_I8, 1000L));
+			il.Append(il.Create(OpCodes.Callvirt, postDelayedMethod));
+			il.Append(il.Create(OpCodes.Pop));
+			il.Append(lRet);
+		}
+		previewType.Methods.Add(watchdogMethod);
+
 		// Add ResumeMini() -> if (!_disposed && _isPaused) { _isPaused = false; StartCameraScanning(); }
 		var resumeMiniMethod = new MethodDefinition("ResumeMini", MethodAttributes.Private | MethodAttributes.HideBySig, mod.TypeSystem.Void);
 		{
@@ -291,6 +319,14 @@ class Program
 			il.Append(il.Create(OpCodes.Stfld, fIsPaused));
 			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Call, startCameraScanningMethod));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldftn, watchdogMethod));
+			il.Append(il.Create(OpCodes.Newobj, actionCtor));
+			il.Append(il.Create(OpCodes.Newobj, runnableCtor));
+			il.Append(il.Create(OpCodes.Ldc_I8, 1500L));
+			il.Append(il.Create(OpCodes.Callvirt, postDelayedMethod));
+			il.Append(il.Create(OpCodes.Pop));
 			il.Append(lRet);
 		}
 		previewType.Methods.Add(resumeMiniMethod);

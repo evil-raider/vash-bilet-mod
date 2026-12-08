@@ -493,11 +493,41 @@ public class MainRouteVM : ViewModelBase
 		}
 	}
 
+	private int _retryCount;
+
+	private void ScheduleMiniScannerRetry()
+	{
+		if (_retryCount >= 10)
+		{
+			return;
+		}
+		_retryCount++;
+		_ = Task.Run(async () =>
+		{
+			await Task.Delay(700);
+			try
+			{
+				if (_isPageActive && !IsRouteSelected() && !IsMiniScannerActive)
+				{
+					await Xamarin.Essentials.MainThread.InvokeOnMainThreadAsync(StartMiniScannerIfReadyAsync);
+				}
+			}
+			catch (Exception exception)
+			{
+				Log.Error(exception, "Mini scanner retry failed");
+			}
+		});
+	}
+
 	public async Task StartMiniScannerIfReadyAsync()
 	{
 		if (!_device.IsAndroidPlatform || !_isPageActive || IsRouteSelected() || IsBusy)
 		{
 			StopMiniScanner();
+			if (_device.IsAndroidPlatform && _isPageActive && !IsRouteSelected() && IsBusy)
+			{
+				ScheduleMiniScannerRetry();
+			}
 			return;
 		}
 		if (IsMiniScannerActive || _isStartingMiniScanner)
@@ -521,10 +551,15 @@ public class MainRouteVM : ViewModelBase
 			if (status == PermissionStatus.Granted && _isPageActive && !IsRouteSelected() && !IsBusy)
 			{
 				IsMiniScannerActive = true;
+				_retryCount = 0;
 			}
 			else
 			{
 				StopMiniScanner();
+				if (status == PermissionStatus.Granted && _isPageActive && !IsRouteSelected() && IsBusy)
+				{
+					ScheduleMiniScannerRetry();
+				}
 			}
 		}
 		catch (Exception exception)
