@@ -1,0 +1,10 @@
+﻿<ResourceDictionary xmlns="http://xamarin.com/schemas/2014/forms"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+                    xmlns:cv="clr-namespace:TransportMobileClient.Converters;assembly=TransportMobileClient">
+
+  <cv:BoolToOppositeBoolConverter x:Key="BoolNot"/>
+  <cv:BoolToIntConverter True="0" False="100" x:Key="BoolNotToOpacity"/>
+  <cv:EmptyCollectionToVisibilityConverter x:Key="EmptyCollectionToVisibility"/>
+  <cv:PhoneToPhoneWithSpacesConverter x:Key="PhoneToPhoneWithSpaces"/>
+
+</ResourceDictionary>

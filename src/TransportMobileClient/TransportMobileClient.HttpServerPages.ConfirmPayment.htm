@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+<head>
+	<meta charset="utf-8">
+	<title>Ваш Билет - Подтверждение билета</title>
+	<style>
+		input[type="submit"][value="Подтвердить"] {
+			color: green;
+			font-size: large;
+      margin-top: 30px;
+      padding: 5px;
+		}
+		.shrinkFirstCol tr td:first-child { 
+			width:1%; 
+			white-space:nowrap; 
+		}
+	</style>
+</head>
+<body>
+	<h3>Подтверждение билета</h3>
+	<hr/>
+	<form method="post" action="">
+		<table width="100%" class="shrinkFirstCol">
+			<tr>
+				<td>OrderNumber:</td>
+				<td><input type="text" name="OrderNumber" style="width: 100%"/></td>
+			</tr>
+			<tr>
+				<td>ServerId:</td>
+				<td><input type="text" name="ServerId" value="ServerId" style="width: 100%"/></td>
+			</tr>
+			<tr>
+				<td></td>
+				<td><input type="submit" value="Подтвердить"/></td>
+			</tr>
+		</table>
+	</form>
+	<hr/>
+</body>
+</html>

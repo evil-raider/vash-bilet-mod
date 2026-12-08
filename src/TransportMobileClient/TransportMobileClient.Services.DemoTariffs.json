@@ -1,0 +1,96 @@
+﻿{
+  "Version": 4,
+  "Trips": [
+    {
+      "Id": 1,
+      "Price": 1900,
+      "RegionId": 48,
+      "CarrierId": 500000006,
+      "CarrierName": "МУП \"Липецкпассажиртранc\"",
+      "Name": "№36 Ж/д вокзал (ул. Терешковой) Гипермаркет Аршин",
+      "RouteNumberNumericPart": 0,
+      "RouteNumberLetterPart": null,
+      "DateStart": "2019-04-01T00:00:00",
+      "DateFinish": "2019-12-31T23:59:59",
+      "Category": "1",
+      "Type": "0"
+    },
+    {
+      "Id": 2,
+      "Price": 1900,
+      "RegionId": 48,
+      "CarrierId": 500000040,
+      "CarrierName": "ИП Игнатов В.С.",
+      "Name": "№317 Белянского - пл. Металлургов",
+      "RouteNumberNumericPart": 0,
+      "RouteNumberLetterPart": null,
+      "DateStart": "2019-04-01T00:00:00",
+      "DateFinish": "2019-12-31T23:59:59",
+      "Category": "1",
+      "Type": "0"
+    },
+    {
+      "Id": 3,
+      "Price": 9400,
+      "RegionId": 48,
+      "CarrierId": 500000008,
+      "CarrierName": "ОАО \"Липецкие автобусные линии\"",
+      "Name": "№106 Липецк — г. Грязи",
+      "RouteNumberNumericPart": 0,
+      "RouteNumberLetterPart": null,
+      "DateStart": "2019-04-01T00:00:00",
+      "DateFinish": "2019-12-31T23:59:59",
+      "Category": "1",
+      "Type": "0"
+    }
+  ],
+  "LongTicketTypes": [
+    {
+      "Id": 1,
+      "DateAdded": "2021-09-03T16:14:17.0251771+03:00",
+      "OrganizationId": 13,
+      "Name": "Тестовый проездной на 4 поездки",
+      "Description": "Проездной на 4 поездки",
+      "Price": 6800,
+      "IsByCount": true,
+      "TravelCount": 4,
+      "IsByDate": false,
+      "DayCount": 0
+    },
+    {
+      "Id": 2,
+      "DateAdded": "2021-09-03T16:14:17.0251771+03:00",
+      "OrganizationId": 13,
+      "Name": "Тестовый проездной на 3 поездки",
+      "Description": "Проездной на 3 поездки",
+      "Price": 4856,
+      "IsByCount": true,
+      "TravelCount": 3,
+      "IsByDate": false,
+      "DayCount": 1
+    }
+  ],
+  "LongTicketBindings": [
+    {
+      "Id": 1,
+      "DateAdded": "2021-09-03T16:14:17.0261771+03:00",
+      "LongTicketTypeId": 1,
+      "RouteId": 1,
+      "RouteFileId": 1
+    },
+    {
+      "Id": 2,
+      "DateAdded": "2021-09-03T16:14:17.0261771+03:00",
+      "LongTicketTypeId": 2,
+      "RouteId": 1,
+      "RouteFileId": 1
+    },
+    {
+      "Id": 3,
+      "DateAdded": "2021-09-03T16:14:17.0261771+03:00",
+      "LongTicketTypeId": 2,
+      "RouteId": 123,
+      "RouteFileId": 2
+    }
+  ]
+}

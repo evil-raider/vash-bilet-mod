@@ -1,0 +1,11 @@
+﻿<ResourceDictionary xmlns="http://xamarin.com/schemas/2014/forms"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+  <x:String x:Key="AmountFormat">{0:F2} ₽</x:String>
+  <x:String x:Key="ReplenishmentAmountFormat">+{0:F2} ₽</x:String>
+  <x:String x:Key="AmountFormatRub">{0:F2} руб.</x:String>
+  <x:String x:Key="DateFormat">{0:dd.MM.yyyy HH:mm}</x:String>
+  <x:String x:Key="DateOnlyFormat">{0:dd.MM.yyyy}</x:String>
+  <x:String x:Key="ActivePassRowDateFormat">{0:dd.MM.yyyy&#xA;HH:mm}</x:String>
+
+</ResourceDictionary>

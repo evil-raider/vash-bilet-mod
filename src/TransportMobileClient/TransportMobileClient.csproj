@@ -1,0 +1,184 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>TransportMobileClient</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <TargetFramework>netstandard2.1</TargetFramework>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
+  </PropertyGroup>
+  <PropertyGroup>
+    <RootNamespace />
+  </PropertyGroup>
+  <ItemGroup>
+    <None Remove="TransportMobileClient.XamlResources.Colors.xaml" />
+    <None Remove="TransportMobileClient.XamlResources.ColorsYourTicket.xaml" />
+    <None Remove="TransportMobileClient.XamlResources.Converters.xaml" />
+    <None Remove="TransportMobileClient.XamlResources.Strings.xaml" />
+    <None Remove="TransportMobileClient.XamlResources.Styles.xaml" />
+    <None Remove="TransportMobileClient.HttpServerPages.CreateDemoTickets.htm" />
+    <None Remove="TransportMobileClient.HttpServerPages.ConfirmPayment.htm" />
+    <None Remove="TransportMobileClient.NLog.config" />
+    <None Remove="TransportMobileClient.Resources.BackgroundQR.svg" />
+    <None Remove="TransportMobileClient.Resources.History.svg" />
+    <None Remove="TransportMobileClient.Resources.InStopArrow.svg" />
+    <None Remove="TransportMobileClient.Resources.OutStopArrow.svg" />
+    <None Remove="TransportMobileClient.Resources.ButtonQR.svg" />
+    <None Remove="TransportMobileClient.Resources.Cancel.svg" />
+    <None Remove="TransportMobileClient.Resources.Checkmark.svg" />
+    <None Remove="TransportMobileClient.Resources.Cheque.svg" />
+    <None Remove="TransportMobileClient.Resources.Close.svg" />
+    <None Remove="TransportMobileClient.Resources.ConnectToTelegram.svg" />
+    <None Remove="TransportMobileClient.Resources.Information.svg" />
+    <None Remove="TransportMobileClient.Resources.LogoIcon.svg" />
+    <None Remove="TransportMobileClient.Resources.LogoText.svg" />
+    <None Remove="TransportMobileClient.Resources.Logout.svg" />
+    <None Remove="TransportMobileClient.Resources.SbpBalance.svg" />
+    <None Remove="TransportMobileClient.Resources.PassPay.svg" />
+    <None Remove="TransportMobileClient.Resources.IconPayCard.svg" />
+    <None Remove="TransportMobileClient.Resources.IconPaySbp.svg" />
+    <None Remove="TransportMobileClient.Resources.Police.svg" />
+    <None Remove="TransportMobileClient.Resources.QrFrame.svg" />
+    <None Remove="TransportMobileClient.Resources.QrFrameWithText.svg" />
+    <None Remove="TransportMobileClient.Resources.SbpWhiteNoText.svg" />
+    <None Remove="TransportMobileClient.Resources.SendToSupport.svg" />
+    <None Remove="TransportMobileClient.Resources.SbpWhite.svg" />
+    <None Remove="TransportMobileClient.Resources.TelegramSupport.svg" />
+    <None Remove="TransportMobileClient.Resources.TicketBackground.svg" />
+    <None Remove="TransportMobileClient.Resources.Wallet.svg" />
+    <None Remove="TransportMobileClient.Resources.WalletPay.svg" />
+    <None Remove="TransportMobileClient.Services.BankList.c2bmembers.json" />
+    <None Remove="TransportMobileClient.Services.DemoTariffs.json" />
+    <None Remove="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-Black.ttf" />
+    <None Remove="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-BlackItalic.ttf" />
+    <None Remove="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-Bold.ttf" />
+    <None Remove="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-BoldItalic.ttf" />
+    <None Remove="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-ExtraBold.ttf" />
+    <None Remove="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-ExtraBoldItalic.ttf" />
+    <None Remove="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-ExtraLight.ttf" />
+    <None Remove="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-ExtraLightItalic.ttf" />
+    <None Remove="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-Italic.ttf" />
+    <None Remove="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-Light.ttf" />
+    <None Remove="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-LightItalic.ttf" />
+    <None Remove="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-Medium.ttf" />
+    <None Remove="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-MediumItalic.ttf" />
+    <None Remove="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-Regular.ttf" />
+    <None Remove="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-SemiBold.ttf" />
+    <None Remove="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-SemiBoldItalic.ttf" />
+    <None Remove="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-Thin.ttf" />
+    <None Remove="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-ThinItalic.ttf" />
+    <None Remove="TransportMobileClient.Resources.TicketBackground2.png" />
+    <EmbeddedResource Include="TransportMobileClient.XamlResources.Colors.xaml" LogicalName="TransportMobileClient.XamlResources.Colors.xaml" />
+    <EmbeddedResource Include="TransportMobileClient.XamlResources.ColorsYourTicket.xaml" LogicalName="TransportMobileClient.XamlResources.ColorsYourTicket.xaml" />
+    <EmbeddedResource Include="TransportMobileClient.XamlResources.Converters.xaml" LogicalName="TransportMobileClient.XamlResources.Converters.xaml" />
+    <EmbeddedResource Include="TransportMobileClient.XamlResources.Strings.xaml" LogicalName="TransportMobileClient.XamlResources.Strings.xaml" />
+    <EmbeddedResource Include="TransportMobileClient.XamlResources.Styles.xaml" LogicalName="TransportMobileClient.XamlResources.Styles.xaml" />
+    <EmbeddedResource Include="TransportMobileClient.HttpServerPages.CreateDemoTickets.htm" LogicalName="TransportMobileClient.HttpServerPages.CreateDemoTickets.htm" />
+    <EmbeddedResource Include="TransportMobileClient.HttpServerPages.ConfirmPayment.htm" LogicalName="TransportMobileClient.HttpServerPages.ConfirmPayment.htm" />
+    <EmbeddedResource Include="TransportMobileClient.NLog.config" LogicalName="TransportMobileClient.NLog.config" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.BackgroundQR.svg" LogicalName="TransportMobileClient.Resources.BackgroundQR.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.History.svg" LogicalName="TransportMobileClient.Resources.History.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.InStopArrow.svg" LogicalName="TransportMobileClient.Resources.InStopArrow.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.OutStopArrow.svg" LogicalName="TransportMobileClient.Resources.OutStopArrow.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.ButtonQR.svg" LogicalName="TransportMobileClient.Resources.ButtonQR.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Cancel.svg" LogicalName="TransportMobileClient.Resources.Cancel.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Checkmark.svg" LogicalName="TransportMobileClient.Resources.Checkmark.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Cheque.svg" LogicalName="TransportMobileClient.Resources.Cheque.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Close.svg" LogicalName="TransportMobileClient.Resources.Close.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.ConnectToTelegram.svg" LogicalName="TransportMobileClient.Resources.ConnectToTelegram.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Information.svg" LogicalName="TransportMobileClient.Resources.Information.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.LogoIcon.svg" LogicalName="TransportMobileClient.Resources.LogoIcon.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.LogoText.svg" LogicalName="TransportMobileClient.Resources.LogoText.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Logout.svg" LogicalName="TransportMobileClient.Resources.Logout.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.SbpBalance.svg" LogicalName="TransportMobileClient.Resources.SbpBalance.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.PassPay.svg" LogicalName="TransportMobileClient.Resources.PassPay.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.IconPayCard.svg" LogicalName="TransportMobileClient.Resources.IconPayCard.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.IconPaySbp.svg" LogicalName="TransportMobileClient.Resources.IconPaySbp.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Police.svg" LogicalName="TransportMobileClient.Resources.Police.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.QrFrame.svg" LogicalName="TransportMobileClient.Resources.QrFrame.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.QrFrameWithText.svg" LogicalName="TransportMobileClient.Resources.QrFrameWithText.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.SbpWhiteNoText.svg" LogicalName="TransportMobileClient.Resources.SbpWhiteNoText.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.SendToSupport.svg" LogicalName="TransportMobileClient.Resources.SendToSupport.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.SbpWhite.svg" LogicalName="TransportMobileClient.Resources.SbpWhite.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.TelegramSupport.svg" LogicalName="TransportMobileClient.Resources.TelegramSupport.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.TicketBackground.svg" LogicalName="TransportMobileClient.Resources.TicketBackground.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Wallet.svg" LogicalName="TransportMobileClient.Resources.Wallet.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.WalletPay.svg" LogicalName="TransportMobileClient.Resources.WalletPay.svg" />
+    <EmbeddedResource Include="TransportMobileClient.Services.BankList.c2bmembers.json" LogicalName="TransportMobileClient.Services.BankList.c2bmembers.json" />
+    <EmbeddedResource Include="TransportMobileClient.Services.DemoTariffs.json" LogicalName="TransportMobileClient.Services.DemoTariffs.json" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-Black.ttf" LogicalName="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-Black.ttf" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-BlackItalic.ttf" LogicalName="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-BlackItalic.ttf" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-Bold.ttf" LogicalName="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-Bold.ttf" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-BoldItalic.ttf" LogicalName="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-BoldItalic.ttf" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-ExtraBold.ttf" LogicalName="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-ExtraBold.ttf" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-ExtraBoldItalic.ttf" LogicalName="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-ExtraBoldItalic.ttf" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-ExtraLight.ttf" LogicalName="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-ExtraLight.ttf" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-ExtraLightItalic.ttf" LogicalName="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-ExtraLightItalic.ttf" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-Italic.ttf" LogicalName="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-Italic.ttf" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-Light.ttf" LogicalName="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-Light.ttf" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-LightItalic.ttf" LogicalName="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-LightItalic.ttf" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-Medium.ttf" LogicalName="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-Medium.ttf" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-MediumItalic.ttf" LogicalName="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-MediumItalic.ttf" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-Regular.ttf" LogicalName="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-Regular.ttf" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-SemiBold.ttf" LogicalName="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-SemiBold.ttf" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-SemiBoldItalic.ttf" LogicalName="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-SemiBoldItalic.ttf" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-Thin.ttf" LogicalName="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-Thin.ttf" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-ThinItalic.ttf" LogicalName="TransportMobileClient.Resources.Fonts.Montserrat.Montserrat-ThinItalic.ttf" />
+    <EmbeddedResource Include="TransportMobileClient.Resources.TicketBackground2.png" LogicalName="TransportMobileClient.Resources.TicketBackground2.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Xamarin.Forms.Xaml">
+      <HintPath>../../work/dlls/Xamarin.Forms.Xaml.dll</HintPath>
+    </Reference>
+    <Reference Include="Xamarin.Forms.Core">
+      <HintPath>../../work/dlls/Xamarin.Forms.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="Prism.DryIoc.Forms">
+      <HintPath>../../work/dlls/Prism.DryIoc.Forms.dll</HintPath>
+    </Reference>
+    <Reference Include="NLog">
+      <HintPath>../../work/dlls/NLog.dll</HintPath>
+    </Reference>
+    <Reference Include="Prism.Forms">
+      <HintPath>../../work/dlls/Prism.Forms.dll</HintPath>
+    </Reference>
+    <Reference Include="Prism">
+      <HintPath>../../work/dlls/Prism.dll</HintPath>
+    </Reference>
+    <Reference Include="DryIoc">
+      <HintPath>../../work/dlls/DryIoc.dll</HintPath>
+    </Reference>
+    <Reference Include="FFImageLoading.Svg.Forms">
+      <HintPath>../../work/dlls/FFImageLoading.Svg.Forms.dll</HintPath>
+    </Reference>
+    <Reference Include="Server.Client">
+      <HintPath>../../work/dlls/Server.Client.dll</HintPath>
+    </Reference>
+    <Reference Include="SQLite-net">
+      <HintPath>../../work/dlls/SQLite-net.dll</HintPath>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>../../work/dlls/Newtonsoft.Json.dll</HintPath>
+    </Reference>
+    <Reference Include="Xamarin.Essentials">
+      <HintPath>../../work/dlls/Xamarin.Essentials.dll</HintPath>
+    </Reference>
+    <Reference Include="ZXing.Net.Mobile.Core">
+      <HintPath>../../work/dlls/ZXing.Net.Mobile.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="zxing.portable">
+      <HintPath>../../work/dlls/zxing.portable.dll</HintPath>
+    </Reference>
+    <Reference Include="FFImageLoading.Forms">
+      <HintPath>../../work/dlls/FFImageLoading.Forms.dll</HintPath>
+    </Reference>
+    <Reference Include="ZXingNetMobile">
+      <HintPath>../../work/dlls/ZXingNetMobile.dll</HintPath>
+    </Reference>
+    <Reference Include="ZXing.Net.Mobile.Forms">
+      <HintPath>../../work/dlls/ZXing.Net.Mobile.Forms.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>

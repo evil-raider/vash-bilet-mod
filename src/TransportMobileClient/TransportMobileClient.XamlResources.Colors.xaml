@@ -1,0 +1,28 @@
+﻿<ResourceDictionary xmlns="http://xamarin.com/schemas/2014/forms"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+  <Color x:Key="Black">Black</Color>
+  <Color x:Key="Blue">#00A1E3</Color>
+  <Color x:Key="DarkBlue">#003399</Color>
+  <Color x:Key="LightGray">#D9DBDA</Color>
+  <Color x:Key="Gray">#999999</Color>
+  <Color x:Key="Green">#00A658</Color>
+  <Color x:Key="DarkGreen">#006633</Color>
+  <Color x:Key="LightYellow">#FFF7E5</Color>
+  <Color x:Key="Red">Red</Color>
+  <Color x:Key="DarkRed">DarkRed</Color>
+  <Color x:Key="Yellow">Yellow</Color>
+  <Color x:Key="White">White</Color>
+
+  <Color x:Key="TicketProcessing">Gray</Color>
+  <Color x:Key="TicketRecent">DarkBlue</Color>
+  <Color x:Key="TicketOld">Black</Color>
+  <Color x:Key="TicketCancelled">Gray</Color>
+
+  <Color x:Key="TicketRecentBorder">#00A1E3</Color>
+  <Color x:Key="TicketOldBorder">Gray</Color>
+  <Color x:Key="TicketCancelledBorder">DarkRed</Color>
+
+  <Color x:Key="ReplenishmentBorder">DarkBlue</Color>
+
+</ResourceDictionary>

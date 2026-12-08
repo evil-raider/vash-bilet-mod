@@ -1,0 +1,12 @@
+﻿<ResourceDictionary xmlns="http://xamarin.com/schemas/2014/forms"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+  <Color x:Key="BarBackground">#F7F7F7</Color>
+  <Color x:Key="MarineBackground">#D2E5E9</Color>
+  <Color x:Key="Accent">#1E7D92</Color>
+  <Color x:Key="RedNew">#F11F1F</Color>
+  <Color x:Key="GreenNew">#1E9262</Color>
+  <Color x:Key="TicketYellow">#FAD26E</Color>
+  <Color x:Key="LightBlue">#56CCF2</Color>
+
+</ResourceDictionary>

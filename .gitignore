@@ -1,0 +1,9 @@
+work/
+out/
+**/bin/
+**/obj/
+*.keystore
+*.apks
+*.apk
+*.zip
+*.zip.*

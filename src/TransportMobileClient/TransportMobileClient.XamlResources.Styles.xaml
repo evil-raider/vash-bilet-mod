@@ -1,0 +1,140 @@
+﻿<ResourceDictionary xmlns="http://xamarin.com/schemas/2014/forms"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+                    xmlns:v="clr-namespace:TransportMobileClient.Views;assembly=TransportMobileClient">
+
+  <x:Int32 x:Key="ButtonCornerRadius">7</x:Int32>
+  <x:Int32 x:Key="ButtonHeight">56</x:Int32>
+
+  <Style TargetType="Label">
+    <Setter Property="FontFamily" Value="Regular"/>
+  </Style>
+
+  <Style TargetType="Button">
+    <Setter Property="FontFamily" Value="Bold"/>
+  </Style>
+
+  <Style TargetType="BoxView" x:Key="BarSeparator">
+    <Setter Property="Color" Value="#661E7D92"/>
+    <Setter Property="HeightRequest" Value="2"/>
+  </Style>
+
+  <Style TargetType="BoxView" x:Key="DialogMaskStyle">
+    <Setter Property="Color" Value="Black"/>
+    <Setter Property="Opacity" Value="0.7"/>
+  </Style>
+
+  <Style TargetType="v:Separator">
+    <Setter Property="BackgroundColor" Value="{StaticResource Gray}"/>
+    <Setter Property="HeightRequest" Value="1"/>
+  </Style>
+
+  <Style TargetType="Button" x:Key="GreenButton">
+    <Setter Property="BackgroundColor" Value="{StaticResource Accent}"/>
+    <Setter Property="TextColor" Value="{StaticResource White}"/>
+    <Setter Property="BorderWidth" Value="2"/>
+    <Setter Property="CornerRadius" Value="7"/>
+    <Setter Property="FontSize" Value="Medium"/>
+    <Setter Property="HeightRequest" Value="56"/>
+    <Setter Property="FontFamily" Value="Bold"/>
+    <Style.Triggers>
+      <Trigger TargetType="Button" Property="IsEnabled" Value="False">
+        <Setter Property="BackgroundColor" Value="{StaticResource LightGray}"/>
+        <Setter Property="TextColor" Value="{StaticResource White}"/>
+        <Setter Property="BorderColor" Value="{StaticResource Gray}"/>
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
+  <Style TargetType="Button" x:Key="DarkGreenButton">
+    <Setter Property="BackgroundColor" Value="{StaticResource DarkGreen}"/>
+    <Setter Property="TextColor" Value="{StaticResource White}"/>
+    <Setter Property="BorderColor" Value="{StaticResource Black}"/>
+    <Setter Property="BorderWidth" Value="2"/>
+    <Setter Property="CornerRadius" Value="7"/>
+    <Setter Property="FontSize" Value="Medium"/>
+    <Setter Property="HeightRequest" Value="56"/>
+    <Style.Triggers>
+      <Trigger TargetType="Button" Property="IsEnabled" Value="False">
+        <Setter Property="BackgroundColor" Value="{StaticResource LightGray}"/>
+        <Setter Property="TextColor" Value="{StaticResource White}"/>
+        <Setter Property="BorderColor" Value="{StaticResource Gray}"/>
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
+  <Style TargetType="Button" x:Key="BlueButton">
+    <Setter Property="BackgroundColor" Value="{StaticResource Blue}"/>
+    <Setter Property="TextColor" Value="{StaticResource White}"/>
+    <Setter Property="BorderColor" Value="{StaticResource DarkBlue}"/>
+    <Setter Property="BorderWidth" Value="2"/>
+    <Setter Property="CornerRadius" Value="7"/>
+    <Setter Property="FontSize" Value="Medium"/>
+    <Setter Property="HeightRequest" Value="56"/>
+    <Style.Triggers>
+      <Trigger TargetType="Button" Property="IsEnabled" Value="False">
+        <Setter Property="BackgroundColor" Value="{StaticResource LightGray}"/>
+        <Setter Property="TextColor" Value="{StaticResource White}"/>
+        <Setter Property="BorderColor" Value="{StaticResource Gray}"/>
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
+  <Style TargetType="Button" x:Key="RedButton">
+    <Setter Property="BackgroundColor" Value="{StaticResource Red}"/>
+    <Setter Property="TextColor" Value="{StaticResource White}"/>
+    <Setter Property="BorderColor" Value="{StaticResource DarkRed}"/>
+    <Setter Property="BorderWidth" Value="2"/>
+    <Setter Property="CornerRadius" Value="7"/>
+    <Setter Property="FontSize" Value="Medium"/>
+    <Setter Property="HeightRequest" Value="56"/>
+    <Style.Triggers>
+      <Trigger TargetType="Button" Property="IsEnabled" Value="False">
+        <Setter Property="BackgroundColor" Value="{StaticResource LightGray}"/>
+        <Setter Property="TextColor" Value="{StaticResource White}"/>
+        <Setter Property="BorderColor" Value="{StaticResource Gray}"/>
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
+  <Style TargetType="v:ImageButton" x:Key="BaseButton">
+    <Setter Property="HeightRequest" Value="{StaticResource ButtonHeight}"/>
+    <Style.Triggers>
+      <Trigger TargetType="v:ImageButton" Property="IsEnabled" Value="False">
+        <Setter Property="BackgroundColor" Value="{StaticResource LightGray}"/>
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
+  <Style TargetType="v:ImageButton" x:Key="AccentButton" BasedOn="{StaticResource BaseButton}">
+    <Setter Property="BackgroundColor" Value="{StaticResource Accent}"/>
+  </Style>
+
+  <Style TargetType="v:ImageButton" x:Key="GreenButtonNew" BasedOn="{StaticResource BaseButton}">
+    <Setter Property="BackgroundColor" Value="{StaticResource GreenNew}"/>
+  </Style>
+
+  <Style TargetType="v:ImageButton" x:Key="RedButtonNew" BasedOn="{StaticResource BaseButton}">
+    <Setter Property="BackgroundColor" Value="{StaticResource RedNew}"/>
+  </Style>
+
+  <OnPlatform x:Key="FontAwesomeRegularId" x:TypeArguments="x:String">
+    <On Platform="iOS" Value="Font Awesome 5 Free"/>
+    <On Platform="Android" Value="Fonts/Font Awesome 5 Free-Regular-400.otf#Font Awesome 5 Free Regular"/>
+    <!--<On Platform="UWP, WinRT, WinPhone" Value="Assets/Fonts/FontAwesome.otf#FontAwesome" />-->
+  </OnPlatform>
+  <Style x:Key="FontAwesome" TargetType="Label">
+    <Setter Property="FontFamily" Value="{StaticResource FontAwesomeRegularId}"/>
+  </Style>
+
+  <OnPlatform x:Key="FontAwesomeSolidId" x:TypeArguments="x:String">
+    <On Platform="iOS" Value="FontAwesome5Free-Solid"/>
+    <On Platform="Android" Value="Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free Solid"/>
+    <!--<On Platform="UWP, WinRT, WinPhone" Value="Assets/Fonts/FontAwesome.otf#FontAwesome" />-->
+  </OnPlatform>
+  <Style x:Key="FontAwesomeSolid" TargetType="Label">
+    <Setter Property="FontFamily" Value="{StaticResource FontAwesomeSolidId}"/>
+  </Style>
+
+  <v:TitleView x:Key="TitleView"/>
+
+</ResourceDictionary>
