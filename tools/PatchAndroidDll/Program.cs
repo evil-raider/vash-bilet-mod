@@ -275,34 +275,6 @@ class Program
 		}
 		previewType.Methods.Add(pauseMiniMethod);
 
-		// Add Watchdog(): while mini camera is resumed but not bound (_camera == null), retry StartCameraScanning every 1s
-		var watchdogMethod = new MethodDefinition("Watchdog", MethodAttributes.Private | MethodAttributes.HideBySig, mod.TypeSystem.Void);
-		{
-			var il = watchdogMethod.Body.GetILProcessor();
-			var lRet = il.Create(OpCodes.Ret);
-			il.Append(il.Create(OpCodes.Ldarg_0));
-			il.Append(il.Create(OpCodes.Ldfld, fDisposed));
-			il.Append(il.Create(OpCodes.Brtrue_S, lRet));
-			il.Append(il.Create(OpCodes.Ldarg_0));
-			il.Append(il.Create(OpCodes.Ldfld, fIsPaused));
-			il.Append(il.Create(OpCodes.Brtrue_S, lRet));
-			il.Append(il.Create(OpCodes.Ldarg_0));
-			il.Append(il.Create(OpCodes.Ldfld, fCamera));
-			il.Append(il.Create(OpCodes.Brtrue_S, lRet));
-			il.Append(il.Create(OpCodes.Ldarg_0));
-			il.Append(il.Create(OpCodes.Call, startCameraScanningMethod));
-			il.Append(il.Create(OpCodes.Ldarg_0));
-			il.Append(il.Create(OpCodes.Ldarg_0));
-			il.Append(il.Create(OpCodes.Ldftn, watchdogMethod));
-			il.Append(il.Create(OpCodes.Newobj, actionCtor));
-			il.Append(il.Create(OpCodes.Newobj, runnableCtor));
-			il.Append(il.Create(OpCodes.Ldc_I8, 1000L));
-			il.Append(il.Create(OpCodes.Callvirt, postDelayedMethod));
-			il.Append(il.Create(OpCodes.Pop));
-			il.Append(lRet);
-		}
-		previewType.Methods.Add(watchdogMethod);
-
 		// Add ResumeMini() -> if (!_disposed && _isPaused) { _isPaused = false; StartCameraScanning(); }
 		var resumeMiniMethod = new MethodDefinition("ResumeMini", MethodAttributes.Private | MethodAttributes.HideBySig, mod.TypeSystem.Void);
 		{
@@ -319,14 +291,6 @@ class Program
 			il.Append(il.Create(OpCodes.Stfld, fIsPaused));
 			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Call, startCameraScanningMethod));
-			il.Append(il.Create(OpCodes.Ldarg_0));
-			il.Append(il.Create(OpCodes.Ldarg_0));
-			il.Append(il.Create(OpCodes.Ldftn, watchdogMethod));
-			il.Append(il.Create(OpCodes.Newobj, actionCtor));
-			il.Append(il.Create(OpCodes.Newobj, runnableCtor));
-			il.Append(il.Create(OpCodes.Ldc_I8, 1500L));
-			il.Append(il.Create(OpCodes.Callvirt, postDelayedMethod));
-			il.Append(il.Create(OpCodes.Pop));
 			il.Append(lRet);
 		}
 		previewType.Methods.Add(resumeMiniMethod);
@@ -532,34 +496,6 @@ class Program
 			il.InsertAfter(stloc1, il.Create(OpCodes.Stfld, fCameraProvider));
 			il.InsertAfter(stloc1, il.Create(OpCodes.Ldloc_1));
 			il.InsertAfter(stloc1, il.Create(OpCodes.Ldarg_0));
-
-			// Wrap whole body in try { ... } catch (Exception) { } so camera provider failures never crash the app
-			{
-				var body = onStartScanning.Body;
-				var ins = body.Instructions;
-				var retI = ins.Last();
-				if (retI.OpCode != OpCodes.Ret) throw new Exception("OnStartCameraScanning: last instruction is not ret");
-				var leaveI = il.Create(OpCodes.Leave, retI);
-				var popI = il.Create(OpCodes.Pop);
-				var leave2 = il.Create(OpCodes.Leave, retI);
-				il.InsertBefore(retI, leaveI);
-				il.InsertBefore(retI, popI);
-				il.InsertBefore(retI, leave2);
-				foreach (var ii in ins)
-				{
-					if (ii == leaveI || ii == leave2 || ii == retI) continue;
-					if (ii.OpCode == OpCodes.Ret) { ii.OpCode = OpCodes.Leave; ii.Operand = retI; }
-					else if (ii.Operand == retI) { ii.Operand = leaveI; }
-				}
-				body.ExceptionHandlers.Add(new ExceptionHandler(ExceptionHandlerType.Catch)
-				{
-					CatchType = exceptionTypeRef,
-					TryStart = ins.First(),
-					TryEnd = popI,
-					HandlerStart = popI,
-					HandlerEnd = retI
-				});
-			}
 		}
 
 		// 5. Patch BindCameraToLifecycle: check _disposed || _isPaused, safe Platform.CurrentActivity is MainActivity, 2 use cases in mini mode, relayout scheduling, _lifecycleObserver tracking, Application.Context Toast guarded by !_disposed
