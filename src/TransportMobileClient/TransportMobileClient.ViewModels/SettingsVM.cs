@@ -287,11 +287,34 @@ public class SettingsVM : ViewModelBase, IInitializeAsync, IDestructible
 		SbpPassMultiplierText = s.PassPriceMultiplier.ToString();
 	}
 
+	private Dictionary<int, Pass> _passMap;
+
+	private Dictionary<int, List<Route>> _allowedRoutesByPass;
+
+	private string _pendingSaveWarning;
+
+	private async Task LoadPassDataAsync()
+	{
+		List<Pass> passes = await _rep.Passes.All();
+		List<Pass> filtered = PassVersionFilter.Invoke(passes, _app.VersionName).ToList();
+		Dictionary<int, List<Route>> routes = new Dictionary<int, List<Route>>();
+		foreach (Pass pass in filtered)
+		{
+			routes[pass.Id] = await _rep.Passes.AllowedRoutes(pass.Id);
+		}
+		_passMap = filtered.GroupBy((Pass p) => p.Id).ToDictionary((IGrouping<int, Pass> g) => g.Key, (IGrouping<int, Pass> g) => g.First());
+		_allowedRoutesByPass = routes;
+	}
+
 	private async Task InitAutoUseOptions()
 	{
 		_allAutoUseRows.Clear();
 		List<AutoUsePriorityItem> items = await _autoUseSettings.GetAllItemsAsync();
-		Dictionary<int, Pass> passMap = PassVersionFilter.Invoke(await _rep.Passes.All(), _app.VersionName).ToDictionary((Pass p) => p.Id);
+		if (_passMap == null)
+		{
+			await Task.Run((Func<Task>)LoadPassDataAsync);
+		}
+		Dictionary<int, Pass> passMap = _passMap;
 
 		foreach (AutoUsePriorityItem item in items)
 		{
@@ -310,7 +333,7 @@ public class SettingsVM : ViewModelBase, IInitializeAsync, IDestructible
 
 			if (passMap.TryGetValue(item.Id, out Pass pass))
 			{
-				List<Route> allowedRoutes = await _rep.Passes.AllowedRoutes(pass.Id);
+				List<Route> allowedRoutes = _allowedRoutesByPass.TryGetValue(pass.Id, out List<Route> ar) ? ar : new List<Route>();
 				int regionId = (allowedRoutes.Count > 0) ? allowedRoutes[0].RegionId : 0;
 				string routesText = (allowedRoutes.Count > 0)
 					? ("Маршруты: " + string.Join(", ", allowedRoutes.Select((Route x) => $"№{x.Number}{x.Letter}")))
@@ -508,8 +531,15 @@ public class SettingsVM : ViewModelBase, IInitializeAsync, IDestructible
 			{
 				await ShowBusy("Сохранение настроек...");
 				_keyboard.HideKeyboard();
+				_pendingSaveWarning = null;
 				await Save();
 				await HideBusy();
+				if (!string.IsNullOrEmpty(_pendingSaveWarning))
+				{
+					string warning = _pendingSaveWarning;
+					_pendingSaveWarning = null;
+					await ShowInfo(warning);
+				}
 				await Navigation.GoBackAsync();
 			}
 			catch (Exception ex)
@@ -536,13 +566,17 @@ public class SettingsVM : ViewModelBase, IInitializeAsync, IDestructible
 	{
 		_allAutoBuyRows.Clear();
 		List<AutoUsePriorityItem> items = await _autoBuySettings.GetAllItemsAsync();
-		Dictionary<int, Pass> passMap = PassVersionFilter.Invoke(await _rep.Passes.All(), _app.VersionName).ToDictionary((Pass p) => p.Id);
+		if (_passMap == null)
+		{
+			await Task.Run((Func<Task>)LoadPassDataAsync);
+		}
+		Dictionary<int, Pass> passMap = _passMap;
 
 		foreach (AutoUsePriorityItem item in items)
 		{
 			if (passMap.TryGetValue(item.Id, out Pass pass))
 			{
-				List<Route> allowedRoutes = await _rep.Passes.AllowedRoutes(pass.Id);
+				List<Route> allowedRoutes = _allowedRoutesByPass.TryGetValue(pass.Id, out List<Route> ar) ? ar : new List<Route>();
 				int regionId = (allowedRoutes.Count > 0) ? allowedRoutes[0].RegionId : 0;
 				string routesText = (allowedRoutes.Count > 0)
 					? ("Маршруты: " + string.Join(", ", allowedRoutes.Select((Route x) => $"№{x.Number}{x.Letter}")))
@@ -643,24 +677,16 @@ public class SettingsVM : ViewModelBase, IInitializeAsync, IDestructible
 
 	private async Task SaveSbpAutoReplenishment()
 	{
-		if (!int.TryParse(SbpAutoThresholdText?.Trim(), out int threshold))
-		{
-			threshold = 100;
-		}
-		if (!int.TryParse(SbpAutoAmountText?.Trim(), out int amount))
-		{
-			amount = 200;
-		}
-		if (!int.TryParse(SbpPassMultiplierText?.Trim(), out int mult))
-		{
-			mult = 1;
-		}
+		int threshold = ParseFlexibleInt(SbpAutoThresholdText, 100, "Порог баланса");
+		int amount = ParseFlexibleInt(SbpAutoAmountText, 200, "Сумма пополнения");
+		int mult = ParseFlexibleInt(SbpPassMultiplierText, 1, "Кратность");
 		threshold = AutoReplenishmentSettingsService.ClampThreshold(threshold);
 		amount = AutoReplenishmentSettingsService.ClampAmount(amount);
 		mult = AutoReplenishmentSettingsService.ClampMultiplier(mult);
 		SbpAutoThresholdText = threshold.ToString();
 		SbpAutoAmountText = amount.ToString();
 		SbpPassMultiplierText = mult.ToString();
+		_pendingSaveWarning = BuildLimitWarning(mult);
 		await _autoReplenishmentSettings.SaveAsync(new AutoReplenishmentSettings
 		{
 			IsEnabled = IsSbpAutoReplenishmentEnabled,
@@ -669,6 +695,60 @@ public class SettingsVM : ViewModelBase, IInitializeAsync, IDestructible
 			AmountRubles = amount,
 			PassPriceMultiplier = mult
 		});
+	}
+
+	private static int ParseFlexibleInt(string text, int defaultValue, string fieldName)
+	{
+		if (string.IsNullOrWhiteSpace(text))
+		{
+			return defaultValue;
+		}
+		string cleaned = new string(text.Where((char c) => !char.IsWhiteSpace(c) && c != '₽' && c != 'x' && c != 'X' && c != 'х' && c != 'Х' && c != '*' && c != '×').ToArray());
+		cleaned = cleaned.Replace("руб.", "").Replace("руб", "").Replace(',', '.');
+		if (cleaned.Length == 0)
+		{
+			return defaultValue;
+		}
+		if (decimal.TryParse(cleaned, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out decimal value))
+		{
+			value = Math.Truncate(value);
+			if (value > 1000000m)
+			{
+				value = 1000000m;
+			}
+			if (value < -1000000m)
+			{
+				value = -1000000m;
+			}
+			return (int)value;
+		}
+		throw new SaveException("Поле «" + fieldName + "»: введите целое число");
+	}
+
+	private string BuildLimitWarning(int mult)
+	{
+		if (!IsSbpAutoReplenishmentEnabled || _passMap == null)
+		{
+			return null;
+		}
+		List<string> bad = new List<string>();
+		foreach (AutoUseOptionRowVM row in _allAutoBuyRows)
+		{
+			if (!row.IsEnabled || !_passMap.TryGetValue(row.Id, out Pass pass))
+			{
+				continue;
+			}
+			decimal need = IsSbpPassMultipleMode ? pass.Price * mult : pass.Price;
+			if (need > 3000m)
+			{
+				bad.Add(pass.Description + " (" + need.Formatted() + " ₽)");
+			}
+		}
+		if (bad.Count == 0)
+		{
+			return null;
+		}
+		return "Лимит одного пополнения по СБП — 3000 ₽. Автопополнение может не сработать для: " + string.Join(", ", bad);
 	}
 
 	private async Task SaveAutoUseOptions()

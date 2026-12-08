@@ -88,6 +88,10 @@ public class MainSelectRouteByQrCodeInteractor : InteractorBase
 
 	public event Action PrepareAutoUseRequested;
 
+	public event Action<string> MiniScannerErrorNotice;
+
+	public event Action MiniScannerClearNotice;
+
 	public MainSelectRouteByQrCodeInteractor(SqliteRepository rep, IAppDialogService dialogs, IBarcodeScanner barcodeScanner, SaveSelectedRouteRegionIdIfNew saveSelectedRouteRegionIdIfNew, IServerClient server, IUserDataStorage userData, IDevice device, ISoundService sound)
 	{
 		_rep = rep;
@@ -154,6 +158,7 @@ public class MainSelectRouteByQrCodeInteractor : InteractorBase
 			if (await _rep.KeyValues.GetTariffsVersion() == -1)
 			{
 				Log.Debug("MiniScanner ignored QR: tariffs not loaded yet");
+				MiniScannerErrorNotice?.Invoke("Тарифы ещё не загружены");
 				return;
 			}
 
@@ -170,13 +175,16 @@ public class MainSelectRouteByQrCodeInteractor : InteractorBase
 				catch (Exception ex)
 				{
 					Log.Debug($"MiniScanner ignored non-route QR: {ex.Message}");
+					MiniScannerErrorNotice?.Invoke("Это не QR-код маршрута");
 					return;
 				}
 				if (route == null || route.Type == RouteTypes.Zone)
 				{
 					Log.Debug("MiniScanner ignored QR: route not found or zone route unsupported");
+					MiniScannerErrorNotice?.Invoke("Маршрут не найден");
 					return;
 				}
+				MiniScannerClearNotice?.Invoke();
 				ValidQrDetectedForMiniScanner?.Invoke();
 				try { await _sound.Beep(); } catch { }
 			}
@@ -186,6 +194,7 @@ public class MainSelectRouteByQrCodeInteractor : InteractorBase
 				(RouteQr, Route) tuple = await ParseRouteQr(rawQr);
 				routeQr = tuple.Item1;
 				route = tuple.Item2;
+				MiniScannerClearNotice?.Invoke();
 				try { await _sound.Beep(); } catch { }
 			}
 
@@ -197,7 +206,19 @@ public class MainSelectRouteByQrCodeInteractor : InteractorBase
 		}
 		catch (Exception e)
 		{
-			await HandleException(e);
+			Log.Error(e, "MiniScanner error");
+			if (e is TariffsNotFoundException)
+			{
+				MiniScannerErrorNotice?.Invoke("Тарифы ещё не загружены");
+			}
+			else if (e is ServerQrCodeParsingFailedException)
+			{
+				MiniScannerErrorNotice?.Invoke(string.IsNullOrWhiteSpace(e.Message) ? "Ошибка сервера" : e.Message);
+			}
+			else
+			{
+				MiniScannerErrorNotice?.Invoke("Маршрут не найден");
+			}
 		}
 		finally
 		{

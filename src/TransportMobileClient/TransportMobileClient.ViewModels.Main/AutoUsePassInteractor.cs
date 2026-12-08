@@ -44,7 +44,7 @@ public class AutoUsePassInteractor
 		_settings = settings;
 	}
 
-	public async Task<AutoUseActionResult> DetermineActionAsync(Route route, RouteQr routeQr)
+	public async Task<AutoUseActionResult> DetermineActionAsync(Route route, RouteQr routeQr, decimal currentBalanceRubles, decimal ridePriceRubles)
 	{
 		if (route == null)
 		{
@@ -67,7 +67,7 @@ public class AutoUsePassInteractor
 			}
 
 			double secondsSinceLast = (DateTimeOffset.Now - lastTicket.DateStart).TotalSeconds;
-			if (secondsSinceLast >= -5.0 && secondsSinceLast <= DuplicateGuardSeconds)
+			if (!lastTicket.IsPassForBuying && secondsSinceLast >= -5.0 && secondsSinceLast <= DuplicateGuardSeconds)
 			{
 				bool sameVehicle = !string.IsNullOrEmpty(routeQr?.VehicleId)
 					&& !string.IsNullOrEmpty(lastTicket.VehicleId)
@@ -99,8 +99,12 @@ public class AutoUsePassInteractor
 		{
 			if (option.Id == AutoUseSettingsService.AccountPaymentOptionId)
 			{
-				Log.Debug("AutoUse selected: PayFromAccount (SBP fallback allowed)");
-				return AutoUseActionResult.PayFromAccount();
+				if (currentBalanceRubles >= ridePriceRubles && ridePriceRubles > 0m)
+				{
+					Log.Debug("AutoUse selected: PayFromAccount (balance is sufficient)");
+					return AutoUseActionResult.PayFromAccount();
+				}
+				continue;
 			}
 
 			List<PassForPayment> matchingPasses = availableForRoute.Passes
@@ -117,6 +121,12 @@ public class AutoUsePassInteractor
 
 		Log.Debug("AutoUse finished: no matching active pass or account option found");
 		return AutoUseActionResult.None();
+	}
+
+	public async Task<bool> IsAccountPaymentEnabledAsync()
+	{
+		List<AutoUsePriorityItem> items = await _settings.GetAllItemsAsync();
+		return items.Any((AutoUsePriorityItem x) => x.IsEnabled && x.Id == AutoUseSettingsService.AccountPaymentOptionId);
 	}
 
 	private static PassForPayment ChooseBestInstance(List<PassForPayment> instances)

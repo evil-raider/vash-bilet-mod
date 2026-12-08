@@ -376,6 +376,8 @@ public class MainRouteVM : ViewModelBase
 		_selectRouteByQrCodeInteractor.ValidQrDetectedForMiniScanner += StopMiniScanner;
 		_selectRouteByQrCodeInteractor.MiniScannerResumeIfNoRouteRequested += StartMiniScannerIfReadyAsync;
 		_selectRouteByQrCodeInteractor.PrepareAutoUseRequested += PrepareAutoUseAfterQr;
+		_selectRouteByQrCodeInteractor.MiniScannerErrorNotice += ShowMiniScannerNotice;
+		_selectRouteByQrCodeInteractor.MiniScannerClearNotice += ClearMiniScannerNotice;
 		_selectSubRouteInteractor = selectSubRouteInteractor;
 		_payTypeSelectionVisibility = payTypeSelectionVisibility;
 		_autoUsePassInteractor = autoUsePassInteractor;
@@ -396,6 +398,7 @@ public class MainRouteVM : ViewModelBase
 		if (!active)
 		{
 			StopMiniScanner();
+			ClearMiniScannerNotice();
 		}
 	}
 
@@ -409,14 +412,85 @@ public class MainRouteVM : ViewModelBase
 
 	private bool _isStartingMiniScanner;
 
-	public async Task RestartMiniScannerIfReadyAsync()
+	private bool _cameraPermissionGranted;
+
+	private string _miniScannerNoticeText;
+
+	private bool _isMiniScannerNoticeVisible;
+
+	private System.Threading.CancellationTokenSource _noticeCts;
+
+	public event Action MiniScannerDisposeRequested;
+
+	public string MiniScannerNoticeText
 	{
-		if (IsMiniScannerActive)
+		get
 		{
-			StopMiniScanner();
-			await Task.Delay(120);
+			return _miniScannerNoticeText;
 		}
-		await StartMiniScannerIfReadyAsync();
+		private set
+		{
+			SetProperty(ref _miniScannerNoticeText, value, "MiniScannerNoticeText");
+		}
+	}
+
+	public bool IsMiniScannerNoticeVisible
+	{
+		get
+		{
+			return _isMiniScannerNoticeVisible;
+		}
+		private set
+		{
+			SetProperty(ref _isMiniScannerNoticeVisible, value, "IsMiniScannerNoticeVisible");
+		}
+	}
+
+	public void RequestDisposeMiniScanner()
+	{
+		ClearMiniScannerNotice();
+		MiniScannerDisposeRequested?.Invoke();
+	}
+
+	public void ShowMiniScannerNotice(string text)
+	{
+		if (string.IsNullOrWhiteSpace(text))
+		{
+			return;
+		}
+		try { _noticeCts?.Cancel(); } catch { }
+		System.Threading.CancellationTokenSource cts = new System.Threading.CancellationTokenSource();
+		_noticeCts = cts;
+		MiniScannerNoticeText = text;
+		IsMiniScannerNoticeVisible = true;
+		_ = Task.Run(async () =>
+		{
+			try
+			{
+				await Task.Delay(5000, cts.Token);
+				if (!cts.IsCancellationRequested && _noticeCts == cts)
+				{
+					ClearMiniScannerNotice();
+				}
+			}
+			catch (OperationCanceledException)
+			{
+			}
+			catch (Exception exception)
+			{
+				Log.Error(exception, "Mini scanner notice timer failed");
+			}
+		});
+	}
+
+	public void ClearMiniScannerNotice()
+	{
+		try { _noticeCts?.Cancel(); } catch { }
+		_noticeCts = null;
+		if (IsMiniScannerNoticeVisible)
+		{
+			IsMiniScannerNoticeVisible = false;
+		}
 	}
 
 	public async Task StartMiniScannerIfReadyAsync()
@@ -433,19 +507,20 @@ public class MainRouteVM : ViewModelBase
 		_isStartingMiniScanner = true;
 		try
 		{
-			PermissionStatus status = await Permissions.CheckStatusAsync<Permissions.Camera>();
-			if (status != PermissionStatus.Granted && !_cameraPermissionRequested)
+			PermissionStatus status = PermissionStatus.Granted;
+			if (!_cameraPermissionGranted)
 			{
-				_cameraPermissionRequested = true;
-				status = await Permissions.RequestAsync<Permissions.Camera>();
+				status = await Permissions.CheckStatusAsync<Permissions.Camera>();
+				if (status != PermissionStatus.Granted && !_cameraPermissionRequested)
+				{
+					_cameraPermissionRequested = true;
+					status = await Permissions.RequestAsync<Permissions.Camera>();
+				}
+				_cameraPermissionGranted = status == PermissionStatus.Granted;
 			}
 			if (status == PermissionStatus.Granted && _isPageActive && !IsRouteSelected() && !IsBusy)
 			{
-				await Task.Delay(150);
-				if (_isPageActive && !IsRouteSelected() && !IsBusy)
-				{
-					IsMiniScannerActive = true;
-				}
+				IsMiniScannerActive = true;
 			}
 			else
 			{
@@ -471,6 +546,8 @@ public class MainRouteVM : ViewModelBase
 	private async Task SelectRouteManually()
 	{
 		StopMiniScanner();
+		ClearMiniScannerNotice();
+		_autoBuyFlow.Clear();
 		await _selectRouteManuallyInteractor.Run();
 	}
 
@@ -515,7 +592,12 @@ public class MainRouteVM : ViewModelBase
 	{
 		try
 		{
-			AutoUseActionResult action = await _autoUsePassInteractor.DetermineActionAsync(State.MainVM.Route, State.MainVM.RouteQr);
+			string phone = await _userData.GetVerifiedPhoneNumber();
+			decimal balance = string.IsNullOrEmpty(phone) ? 0m : await _userData.GetWalletBalance(phone);
+			decimal ridePrice = State.MainVM.RouteZone?.Price ?? State.MainVM.Route.Price;
+
+			// Pass 1: already available options (owned passes, account payment only if balance is enough)
+			AutoUseActionResult action = await _autoUsePassInteractor.DetermineActionAsync(State.MainVM.Route, State.MainVM.RouteQr, balance, ridePrice);
 			if (action.ActionType == AutoUseActionType.PayWithPass && action.Pass != null)
 			{
 				_autoBuyFlow.Clear();
@@ -529,14 +611,28 @@ public class MainRouteVM : ViewModelBase
 				return;
 			}
 
-			// Stage 3: no active pass matched -> check auto-buy pass priority list
+			// Pass 2: buy a pass (with SBP top-up if required)
 			Route route = State.MainVM.Route;
 			Pass passToBuy = await _autoBuyFlow.FindPassToAutoBuyAsync(route);
 			if (passToBuy != null)
 			{
-				string phone = await _userData.GetVerifiedPhoneNumber();
-				decimal balance = string.IsNullOrEmpty(phone) ? 0m : await _userData.GetWalletBalance(phone);
-				await _autoBuyFlow.StartAutoBuyForRouteAsync(State.MainVM.RouteState, passToBuy, balance, BuyPassForRouteAsync);
+				bool started = await _autoBuyFlow.StartAutoBuyForRouteAsync(State.MainVM.RouteState, passToBuy, balance, BuyPassForRouteAsync);
+				if (started)
+				{
+					return;
+				}
+				if (!string.IsNullOrEmpty(_autoBuyFlow.LastNotice))
+				{
+					ShowMiniScannerNotice(_autoBuyFlow.LastNotice);
+					return;
+				}
+			}
+
+			// Fallback: single ride from account (SBP redirect) if enabled
+			if (await _autoUsePassInteractor.IsAccountPaymentEnabledAsync())
+			{
+				_autoBuyFlow.Clear();
+				await Pay(null);
 			}
 		}
 		catch (Exception exception)
@@ -547,7 +643,8 @@ public class MainRouteVM : ViewModelBase
 
 	public Task BuyPassForRouteAsync(RouteState routeState, Pass pass)
 	{
-		return _buyPassInteractor.Run(routeState, pass, TicketVmActionOnConfirmation.Back, null, 0);
+		DateTimeOffset? expectedStart = (pass != null && pass.IsByDate && !pass.IsDelayedActivation) ? DateTimeOffset.Now : null;
+		return _buyPassInteractor.Run(routeState, pass, TicketVmActionOnConfirmation.Back, expectedStart, 0);
 	}
 
 	public async Task PayWithCachedRouteAndPassAsync(RouteState routeState, ActivePass pass)
@@ -731,6 +828,8 @@ public class MainRouteVM : ViewModelBase
 	public async Task Cancel()
 	{
 		_pendingAutoUseAfterQr = false;
+		_autoBuyFlow.Clear();
+		ClearMiniScannerNotice();
 		await SetRouteState(new RouteState(null, null, null));
 	}
 

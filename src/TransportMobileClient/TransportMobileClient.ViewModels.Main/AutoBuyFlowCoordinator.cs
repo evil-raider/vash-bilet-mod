@@ -45,6 +45,8 @@ public class AutoBuyFlowCoordinator
 
 	private bool _resuming;
 
+	public string LastNotice { get; private set; }
+
 	public bool HasPendingReplenishment => _state == FlowState.WaitingForReplenishment && (DateTime.UtcNow - _stateSetUtc) <= ReplenishmentTtl;
 
 	public bool HasPendingBoughtPass => _state == FlowState.WaitingForBoughtPass && (DateTime.UtcNow - _stateSetUtc) <= BoughtPassTtl;
@@ -104,6 +106,7 @@ public class AutoBuyFlowCoordinator
 
 	public async Task<bool> StartAutoBuyForRouteAsync(RouteState routeState, Pass passToBuy, decimal currentBalanceRubles, Func<RouteState, Pass, Task> buyPassAction)
 	{
+		LastNotice = null;
 		if (routeState?.Route == null || passToBuy == null)
 		{
 			return false;
@@ -123,6 +126,13 @@ public class AutoBuyFlowCoordinator
 		AutoReplenishmentSettings repSettings = await _autoReplenishmentSettings.GetAsync();
 		if (repSettings.IsEnabled)
 		{
+			if (passToBuy.Price - currentBalanceRubles > 3000m && !IsDirectPayment.ForPassBuying(passToBuy, currentBalanceRubles))
+			{
+				LastNotice = "Автопополнение: нужная сумма превышает лимит СБП 3000 ₽";
+				Log.Warn($"AutoBuy: required top-up exceeds SBP limit (price={passToBuy.Price}, balance={currentBalanceRubles})");
+				Clear();
+				return false;
+			}
 			int topUpAmount = ComputeTopUpAmountRubles(repSettings, passToBuy.Price, currentBalanceRubles);
 			Log.Debug($"AutoBuy: insufficient balance ({currentBalanceRubles} < {passToBuy.Price}), triggering 1-tap SBP top-up for {topUpAmount} RUB (mode={repSettings.Mode})");
 			_cachedRouteState = routeState;

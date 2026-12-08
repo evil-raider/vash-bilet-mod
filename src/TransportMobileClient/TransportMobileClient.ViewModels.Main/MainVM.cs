@@ -141,6 +141,7 @@ public class MainVM : ViewModelBase, INavigatedAware, IDestructible, IInitialize
 	public void Destroy()
 	{
 		RouteVM.SetPageActive(false);
+		RouteVM.RequestDisposeMiniScanner();
 		_subscriptions.RemoveAll();
 	}
 
@@ -152,26 +153,38 @@ public class MainVM : ViewModelBase, INavigatedAware, IDestructible, IInitialize
 
 	public async void OnNavigatedTo(INavigationParameters parameters)
 	{
-		_isNavigatedFrom = false;
-		await _mainVmOnNavigatedTo.Invoke(parameters);
-		if (!_isNavigatedFrom && !_shouldChooseRegion)
+		try
 		{
-			if (await TryResumePendingAutoBuyAsync())
-			{
-				return;
-			}
-			if (!RouteVM.IsRouteVisible)
+			_isNavigatedFrom = false;
+			if (!RouteVM.IsRouteVisible && !_shouldChooseRegion)
 			{
 				RouteVM.SetPageActive(true);
-				await RouteVM.RestartMiniScannerIfReadyAsync();
-				await TryAutoReplenishIfNeededAsync();
+				await RouteVM.StartMiniScannerIfReadyAsync();
 			}
+			await _mainVmOnNavigatedTo.Invoke(parameters);
+			if (!_isNavigatedFrom && !_shouldChooseRegion)
+			{
+				if (await TryResumePendingAutoBuyAsync())
+				{
+					return;
+				}
+				if (!RouteVM.IsRouteVisible)
+				{
+					RouteVM.SetPageActive(true);
+					await RouteVM.StartMiniScannerIfReadyAsync();
+					await TryAutoReplenishIfNeededAsync();
+				}
+			}
+		}
+		catch (Exception exception)
+		{
+			Log.Error(exception, "Ошибка OnNavigatedTo");
 		}
 	}
 
-	private async Task<bool> TryResumePendingAutoBuyAsync()
+	private async Task<bool> TryResumePendingAutoBuyAsync(bool ignoreBusy = false)
 	{
-		if (_isNavigatedFrom || _shouldChooseRegion || IsBusy)
+		if (_isNavigatedFrom || _shouldChooseRegion || (IsBusy && !ignoreBusy))
 		{
 			return false;
 		}
@@ -210,12 +223,46 @@ public class MainVM : ViewModelBase, INavigatedAware, IDestructible, IInitialize
 		RouteVM.StopMiniScanner();
 	}
 
+	private async Task<bool> WaitForReplenishmentAsync()
+	{
+		await Busy.Show("Проверка пополнения СБП...");
+		try
+		{
+			for (int i = 0; i < 8; i++)
+			{
+				if (_isNavigatedFrom || !_autoBuyFlow.HasPendingReplenishment)
+				{
+					break;
+				}
+				Events.Publish<BalanceUpdateRequired>();
+				await Task.Delay(1500);
+				await UpdateBalanceAndLastTicket();
+				if (await TryResumePendingAutoBuyAsync(ignoreBusy: true))
+				{
+					return true;
+				}
+			}
+		}
+		finally
+		{
+			await Busy.Hide();
+		}
+		return false;
+	}
+
 	private async void OnAppResumed(AppResumedEvent ev)
 	{
 		try
 		{
 			if (!_isNavigatedFrom && !_shouldChooseRegion)
 			{
+				if (_autoBuyFlow.HasPendingReplenishment && !IsBusy)
+				{
+					if (await WaitForReplenishmentAsync())
+					{
+						return;
+					}
+				}
 				await UpdateBalanceAndLastTicket();
 				if (await TryResumePendingAutoBuyAsync())
 				{
@@ -224,7 +271,7 @@ public class MainVM : ViewModelBase, INavigatedAware, IDestructible, IInitialize
 				if (!RouteVM.IsRouteVisible)
 				{
 					RouteVM.SetPageActive(true);
-					await RouteVM.RestartMiniScannerIfReadyAsync();
+					await RouteVM.StartMiniScannerIfReadyAsync();
 				}
 			}
 		}
@@ -277,6 +324,10 @@ public class MainVM : ViewModelBase, INavigatedAware, IDestructible, IInitialize
 		try
 		{
 			Log.Debug("OnTicketCancelled()");
+			if (ev?.Ticket?.IsPassForBuying == true)
+			{
+				_autoBuyFlow.Clear();
+			}
 			await UpdateBalanceAndLastTicket();
 			await UpdatePassAndLastTicket();
 			Log.Debug($"Рассчитанный баланс после отмены билета: {BalanceVM.Balance}");
@@ -432,8 +483,15 @@ public class MainVM : ViewModelBase, INavigatedAware, IDestructible, IInitialize
 
 	public async void OnAppearing()
 	{
-		_keyboard.HideKeyboard();
-		await OnAppearingAsync();
+		try
+		{
+			_keyboard.HideKeyboard();
+			await OnAppearingAsync();
+		}
+		catch (Exception exception)
+		{
+			Log.Error(exception, "Ошибка OnAppearing");
+		}
 	}
 
 	public async Task OnAppearingAsync()

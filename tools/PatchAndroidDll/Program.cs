@@ -22,15 +22,17 @@ class Program
 		var mscorlibMod = mscorlibAsm.MainModule;
 
 		var previewType = mod.Types.First(t => t.FullName == "TransportMobileClient.Droid.Controls.QrCodeScanning.AndroidQrCodePreview");
+		var rendererType = mod.Types.First(t => t.FullName == "TransportMobileClient.Droid.Controls.QrCodeScanning.QrCodePreviewRenderer");
+		var mainActivityType = mod.Types.First(t => t.FullName == "TransportMobileClient.Droid.MainActivity");
 
 		// Resolve existing types/methods from existing references in module
 		var processCameraProviderType = mod.GetTypeReferences().First(t => t.FullName == "AndroidX.Camera.Lifecycle.ProcessCameraProvider").Resolve();
 		var imageViewType = mod.GetTypeReferences().First(t => t.FullName == "Android.Widget.ImageView").Resolve();
 		var viewType = mod.GetTypeReferences().First(t => t.FullName == "Android.Views.View").Resolve();
-		var viewStatesType = mod.GetTypeReferences().First(t => t.FullName == "Android.Views.ViewStates").Resolve();
 		var useCaseType = mod.GetTypeReferences().First(t => t.FullName == "AndroidX.Camera.Core.UseCase").Resolve();
-		var lifecycleOwnerType = mod.GetTypeReferences().First(t => t.FullName == "AndroidX.Lifecycle.ILifecycleOwner").Resolve();
-		var cameraSelectorType = mod.GetTypeReferences().First(t => t.FullName == "AndroidX.Camera.Core.CameraSelector").Resolve();
+		var componentActivityType = mod.GetTypeReferences().First(t => t.FullName == "AndroidX.Core.App.ComponentActivity").Resolve();
+		var lifecycleType = mod.GetTypeReferences().First(t => t.FullName == "AndroidX.Lifecycle.Lifecycle").Resolve();
+		var lifecycleObserverType = mod.GetTypeReferences().First(t => t.FullName == "AndroidX.Lifecycle.ILifecycleObserver").Resolve();
 
 		var dateTimeType = mscorlibMod.Types.First(t => t.FullName == "System.DateTime");
 		var getUtcNowMethod = mod.ImportReference(dateTimeType.Methods.First(m => m.Name == "get_UtcNow"));
@@ -52,15 +54,23 @@ class Program
 		var layoutMethod = mod.ImportReference(viewType.Methods.First(m => m.Name == "Layout" && m.Parameters.Count == 4));
 		var postMethod = mod.ImportReference(viewType.Methods.First(m => m.Name == "Post" && m.Parameters.Count == 1 && m.Parameters[0].ParameterType.Name == "IRunnable"));
 		var postDelayedMethod = mod.ImportReference(viewType.Methods.First(m => m.Name == "PostDelayed" && m.Parameters.Count == 2 && m.Parameters[0].ParameterType.Name == "IRunnable"));
+		var removeCallbacksMethod = mod.ImportReference(viewType.Methods.First(m => m.Name == "RemoveCallbacks" && m.Parameters.Count == 1 && m.Parameters[0].ParameterType.Name == "IRunnable"));
 
 		var measureSpecType = viewType.NestedTypes.First(t => t.Name == "MeasureSpec");
 		var makeMeasureSpecMethod = mod.ImportReference(measureSpecType.Methods.First(m => m.Name == "MakeMeasureSpec" && m.Parameters.Count == 2));
 
 		var monoAndroidMod = viewType.Module;
+		var applicationType = monoAndroidMod.Types.First(t => t.FullName == "Android.App.Application");
+		var getAppContextMethod = mod.ImportReference(applicationType.Methods.First(m => m.Name == "get_Context"));
+
 		var viewGroupType = monoAndroidMod.Types.First(t => t.FullName == "Android.Views.ViewGroup");
 		var addChildViewAddedMethod = mod.ImportReference(viewGroupType.Methods.First(m => m.Name == "add_ChildViewAdded"));
+		var removeChildViewAddedMethod = mod.ImportReference(viewGroupType.Methods.First(m => m.Name == "remove_ChildViewAdded"));
 		var childViewAddedArgsType = viewGroupType.NestedTypes.First(t => t.Name == "ChildViewAddedEventArgs");
 		var childViewAddedArgsRef = mod.ImportReference(childViewAddedArgsType);
+
+		var executorServiceType = monoAndroidMod.Types.First(t => t.FullName == "Java.Util.Concurrent.IExecutorService");
+		var getIsShutdownMethod = mod.ImportReference(executorServiceType.Methods.First(m => m.Name == "get_IsShutdown"));
 
 		var eventHandlerOpenType = mscorlibMod.Types.First(t => t.FullName == "System.EventHandler`1");
 		var eventHandlerClosedType = new GenericInstanceType(mod.ImportReference(eventHandlerOpenType));
@@ -70,16 +80,23 @@ class Program
 			HasThis = true,
 			Parameters = { new ParameterDefinition(mod.TypeSystem.Object), new ParameterDefinition(mod.TypeSystem.IntPtr) }
 		};
+		var eventHandlerTypeRef = eventHandlerClosedType;
 
 		var actionType = mscorlibMod.Types.First(t => t.FullName == "System.Action");
 		var actionCtor = mod.ImportReference(actionType.Methods.First(m => m.IsConstructor && m.Parameters.Count == 2));
 		var runnableType = monoAndroidMod.Types.First(t => t.FullName == "Java.Lang.Runnable");
+		var runnableRef = mod.ImportReference(runnableType);
 		var runnableCtor = mod.ImportReference(runnableType.Methods.First(m => m.IsConstructor && m.Parameters.Count == 1 && m.Parameters[0].ParameterType.FullName == "System.Action"));
 
 		var unbindMethod = mod.ImportReference(processCameraProviderType.Methods.First(m => m.Name == "Unbind" && m.Parameters.Count == 1));
-		var bindToLifecycleMethod = mod.ImportReference(processCameraProviderType.Methods.First(m => m.Name == "BindToLifecycle" && m.Parameters.Count == 3));
 		var useCaseRef = mod.ImportReference(useCaseType);
 		var useCaseArrayRef = new ArrayType(useCaseRef);
+
+		var getComponentActivityLifecycleMethod = mod.ImportReference(componentActivityType.Methods.First(m => m.Name == "get_Lifecycle"));
+		var removeObserverMethod = mod.ImportReference(lifecycleType.Methods.First(m => m.Name == "RemoveObserver"));
+		var addObserverMethod = mod.ImportReference(lifecycleType.Methods.First(m => m.Name == "AddObserver"));
+		var lifecycleObserverRef = mod.ImportReference(lifecycleObserverType);
+		var componentActivityRef = mod.ImportReference(componentActivityType);
 
 		var essentialsAsm = resolver.Resolve(AssemblyNameReference.Parse("Xamarin.Essentials"));
 		var platformType = essentialsAsm.MainModule.Types.First(t => t.FullName == "Xamarin.Essentials.Platform");
@@ -102,38 +119,44 @@ class Program
 
 		// Add new fields
 		var fIsMiniMode = new FieldDefinition("_isMiniMode", FieldAttributes.Private, mod.TypeSystem.Boolean);
+		var fIsPaused = new FieldDefinition("_isPaused", FieldAttributes.Private, mod.TypeSystem.Boolean);
 		var fDisposed = new FieldDefinition("_disposed", FieldAttributes.Private, mod.TypeSystem.Boolean);
 		var fCameraProvider = new FieldDefinition("_cameraProvider", FieldAttributes.Private, mod.ImportReference(processCameraProviderType));
 		var fBoundUseCases = new FieldDefinition("_boundUseCases", FieldAttributes.Private, useCaseArrayRef);
 		var fQrFrame = new FieldDefinition("_qrFrame", FieldAttributes.Private, mod.ImportReference(imageViewType));
 		var fLastMiniScanTicks = new FieldDefinition("_lastMiniScanTicks", FieldAttributes.Private, mod.TypeSystem.Int64);
 		var fLastMiniScanCode = new FieldDefinition("_lastMiniScanCode", FieldAttributes.Private, mod.TypeSystem.String);
+		var fRelayoutRunnable = new FieldDefinition("_relayoutRunnable", FieldAttributes.Private, runnableRef);
+		var fChildAddedHandler = new FieldDefinition("_childAddedHandler", FieldAttributes.Private, eventHandlerTypeRef);
+		var fLifecycleObserver = new FieldDefinition("_lifecycleObserver", FieldAttributes.Private, lifecycleObserverRef);
 
 		previewType.Fields.Add(fIsMiniMode);
+		previewType.Fields.Add(fIsPaused);
 		previewType.Fields.Add(fDisposed);
 		previewType.Fields.Add(fCameraProvider);
 		previewType.Fields.Add(fBoundUseCases);
 		previewType.Fields.Add(fQrFrame);
 		previewType.Fields.Add(fLastMiniScanTicks);
 		previewType.Fields.Add(fLastMiniScanCode);
+		previewType.Fields.Add(fRelayoutRunnable);
+		previewType.Fields.Add(fChildAddedHandler);
+		previewType.Fields.Add(fLifecycleObserver);
 
-		// Add helper method ForceRelayout() to fix Xamarin.Forms swallowing requestLayout() when CameraX adds TextureView/SurfaceView
+		var startCameraScanningMethod = previewType.Methods.First(m => m.Name == "StartCameraScanning");
+
+		// Add helper method ForceRelayout()
 		var forceRelayoutMethod = new MethodDefinition("ForceRelayout", MethodAttributes.Private | MethodAttributes.HideBySig, mod.TypeSystem.Void);
 		{
 			forceRelayoutMethod.Body.InitLocals = true;
-			var vW = new VariableDefinition(mod.TypeSystem.Int32);
-			var vH = new VariableDefinition(mod.TypeSystem.Int32);
-			forceRelayoutMethod.Body.Variables.Add(vW);
-			forceRelayoutMethod.Body.Variables.Add(vH);
+			forceRelayoutMethod.Body.Variables.Add(new VariableDefinition(mod.TypeSystem.Int32));
+			forceRelayoutMethod.Body.Variables.Add(new VariableDefinition(mod.TypeSystem.Int32));
 			var il = forceRelayoutMethod.Body.GetILProcessor();
 			var lRet = il.Create(OpCodes.Ret);
 
-			// if (_disposed) return;
 			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Ldfld, fDisposed));
 			il.Append(il.Create(OpCodes.Brtrue_S, lRet));
 
-			// int w = Width; int h = Height;
 			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Callvirt, getWidthMethod));
 			il.Append(il.Create(OpCodes.Stloc_0));
@@ -141,7 +164,6 @@ class Program
 			il.Append(il.Create(OpCodes.Callvirt, getHeightMethod));
 			il.Append(il.Create(OpCodes.Stloc_1));
 
-			// if (w <= 0 || h <= 0) return;
 			il.Append(il.Create(OpCodes.Ldloc_0));
 			il.Append(il.Create(OpCodes.Ldc_I4_0));
 			il.Append(il.Create(OpCodes.Ble_S, lRet));
@@ -149,7 +171,6 @@ class Program
 			il.Append(il.Create(OpCodes.Ldc_I4_0));
 			il.Append(il.Create(OpCodes.Ble_S, lRet));
 
-			// Measure(MeasureSpec.MakeMeasureSpec(w, Exactly), MeasureSpec.MakeMeasureSpec(h, Exactly));
 			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Ldloc_0));
 			il.Append(il.Create(OpCodes.Ldc_I4, 0x40000000));
@@ -159,7 +180,6 @@ class Program
 			il.Append(il.Create(OpCodes.Call, makeMeasureSpecMethod));
 			il.Append(il.Create(OpCodes.Callvirt, measureMethod));
 
-			// Layout(Left, Top, Right, Bottom);
 			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Callvirt, getLeftMethod));
@@ -186,17 +206,96 @@ class Program
 			il.Append(il.Create(OpCodes.Ldfld, fDisposed));
 			il.Append(il.Create(OpCodes.Brtrue_S, lRet));
 			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldfld, fRelayoutRunnable));
+			il.Append(il.Create(OpCodes.Brfalse_S, lRet));
 			il.Append(il.Create(OpCodes.Ldarg_0));
-			il.Append(il.Create(OpCodes.Ldftn, forceRelayoutMethod));
-			il.Append(il.Create(OpCodes.Newobj, actionCtor));
-			il.Append(il.Create(OpCodes.Newobj, runnableCtor));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldfld, fRelayoutRunnable));
 			il.Append(il.Create(OpCodes.Callvirt, postMethod));
 			il.Append(il.Create(OpCodes.Pop));
 			il.Append(lRet);
 		}
 		previewType.Methods.Add(onPreviewChildAddedMethod);
 
-		// 1. Patch BindControls: also find _qrFrame (2131231144) and hook _previewView.ChildViewAdded
+		// Add PauseMini() -> sets _isPaused = true, removes relayout callbacks, unbinds _boundUseCases without destroying View
+		var pauseMiniMethod = new MethodDefinition("PauseMini", MethodAttributes.Private | MethodAttributes.HideBySig, mod.TypeSystem.Void);
+		{
+			var il = pauseMiniMethod.Body.GetILProcessor();
+			var skipRemoveCb = il.Create(OpCodes.Ldarg_0);
+			var tryStart = il.Create(OpCodes.Ldarg_0);
+			var afterTry = il.Create(OpCodes.Ret);
+			var lEndTry = il.Create(OpCodes.Leave_S, afterTry);
+			var tryEnd = il.Create(OpCodes.Pop);
+
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldc_I4_1));
+			il.Append(il.Create(OpCodes.Stfld, fIsPaused));
+
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldfld, fRelayoutRunnable));
+			il.Append(il.Create(OpCodes.Brfalse_S, skipRemoveCb));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldfld, fRelayoutRunnable));
+			il.Append(il.Create(OpCodes.Callvirt, removeCallbacksMethod));
+			il.Append(il.Create(OpCodes.Pop));
+
+			il.Append(skipRemoveCb);
+			il.Append(il.Create(OpCodes.Ldnull));
+			il.Append(il.Create(OpCodes.Stfld, fCamera));
+
+			il.Append(tryStart);
+			il.Append(il.Create(OpCodes.Ldfld, fCameraProvider));
+			il.Append(il.Create(OpCodes.Brfalse_S, lEndTry));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldfld, fBoundUseCases));
+			il.Append(il.Create(OpCodes.Brfalse_S, lEndTry));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldfld, fCameraProvider));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldfld, fBoundUseCases));
+			il.Append(il.Create(OpCodes.Callvirt, unbindMethod));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldnull));
+			il.Append(il.Create(OpCodes.Stfld, fBoundUseCases));
+			il.Append(lEndTry);
+			il.Append(tryEnd);
+			il.Append(il.Create(OpCodes.Leave_S, afterTry));
+
+			pauseMiniMethod.Body.ExceptionHandlers.Add(new ExceptionHandler(ExceptionHandlerType.Catch)
+			{
+				CatchType = exceptionTypeRef,
+				TryStart = tryStart,
+				TryEnd = tryEnd,
+				HandlerStart = tryEnd,
+				HandlerEnd = afterTry
+			});
+
+			il.Append(afterTry);
+		}
+		previewType.Methods.Add(pauseMiniMethod);
+
+		// Add ResumeMini() -> if (!_disposed && _isPaused) { _isPaused = false; StartCameraScanning(); }
+		var resumeMiniMethod = new MethodDefinition("ResumeMini", MethodAttributes.Private | MethodAttributes.HideBySig, mod.TypeSystem.Void);
+		{
+			var il = resumeMiniMethod.Body.GetILProcessor();
+			var lRet = il.Create(OpCodes.Ret);
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldfld, fDisposed));
+			il.Append(il.Create(OpCodes.Brtrue_S, lRet));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldfld, fIsPaused));
+			il.Append(il.Create(OpCodes.Brfalse_S, lRet));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldc_I4_0));
+			il.Append(il.Create(OpCodes.Stfld, fIsPaused));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Call, startCameraScanningMethod));
+			il.Append(lRet);
+		}
+		previewType.Methods.Add(resumeMiniMethod);
+
+		// 1. Patch BindControls: find _qrFrame, create _relayoutRunnable & _childAddedHandler, attach ChildViewAdded
 		var bindControls = previewType.Methods.First(m => m.Name == "BindControls");
 		{
 			var findImageViewRef = bindControls.Body.Instructions
@@ -204,18 +303,33 @@ class Program
 				.First(mr => mr != null && mr.Name == "FindViewById" && mr.FullName.Contains("ImageView"));
 			var il = bindControls.Body.GetILProcessor();
 			var ret = bindControls.Body.Instructions.Last();
+
 			il.InsertBefore(ret, il.Create(OpCodes.Ldarg_0));
 			il.InsertBefore(ret, il.Create(OpCodes.Ldarg_0));
 			il.InsertBefore(ret, il.Create(OpCodes.Ldc_I4, 2131231144));
 			il.InsertBefore(ret, il.Create(OpCodes.Call, findImageViewRef));
 			il.InsertBefore(ret, il.Create(OpCodes.Stfld, fQrFrame));
 
-			// _previewView.ChildViewAdded += OnPreviewChildAdded;
+			// _relayoutRunnable = new Runnable(ForceRelayout);
 			il.InsertBefore(ret, il.Create(OpCodes.Ldarg_0));
-			il.InsertBefore(ret, il.Create(OpCodes.Ldfld, fPreviewView));
+			il.InsertBefore(ret, il.Create(OpCodes.Ldarg_0));
+			il.InsertBefore(ret, il.Create(OpCodes.Ldftn, forceRelayoutMethod));
+			il.InsertBefore(ret, il.Create(OpCodes.Newobj, actionCtor));
+			il.InsertBefore(ret, il.Create(OpCodes.Newobj, runnableCtor));
+			il.InsertBefore(ret, il.Create(OpCodes.Stfld, fRelayoutRunnable));
+
+			// _childAddedHandler = new EventHandler<ChildViewAddedEventArgs>(OnPreviewChildAdded);
+			il.InsertBefore(ret, il.Create(OpCodes.Ldarg_0));
 			il.InsertBefore(ret, il.Create(OpCodes.Ldarg_0));
 			il.InsertBefore(ret, il.Create(OpCodes.Ldftn, onPreviewChildAddedMethod));
 			il.InsertBefore(ret, il.Create(OpCodes.Newobj, eventHandlerCtor));
+			il.InsertBefore(ret, il.Create(OpCodes.Stfld, fChildAddedHandler));
+
+			// _previewView.ChildViewAdded += _childAddedHandler;
+			il.InsertBefore(ret, il.Create(OpCodes.Ldarg_0));
+			il.InsertBefore(ret, il.Create(OpCodes.Ldfld, fPreviewView));
+			il.InsertBefore(ret, il.Create(OpCodes.Ldarg_0));
+			il.InsertBefore(ret, il.Create(OpCodes.Ldfld, fChildAddedHandler));
 			il.InsertBefore(ret, il.Create(OpCodes.Callvirt, addChildViewAddedMethod));
 		}
 
@@ -291,28 +405,91 @@ class Program
 			il.Append(il.Create(OpCodes.Ret));
 		}
 
-		// 3. Patch set_BottomText: ignore if _isMiniMode
+		// 3. Patch set_BottomText: in _isMiniMode, handle "__MINI_PAUSE__" and "__MINI_RESUME__" and return
 		var setBottomText = previewType.Methods.First(m => m.Name == "set_BottomText");
 		{
+			var origSetText = setBottomText.Body.Instructions
+				.Select(i => i.Operand as MethodReference)
+				.First(mr => mr != null && mr.Name == "set_Text");
 			var il = setBottomText.Body.GetILProcessor();
-			var first = setBottomText.Body.Instructions.First();
-			il.InsertBefore(first, il.Create(OpCodes.Ldarg_0));
-			il.InsertBefore(first, il.Create(OpCodes.Ldfld, fIsMiniMode));
-			var cont = first;
-			var retInstr = il.Create(OpCodes.Ret);
-			il.InsertBefore(first, il.Create(OpCodes.Brfalse_S, cont));
-			il.InsertBefore(first, retInstr);
+			il.Body.Instructions.Clear();
+			il.Body.ExceptionHandlers.Clear();
+			il.Body.Variables.Clear();
+
+			var lNormal = il.Create(OpCodes.Ldarg_0);
+			var lCheckResume = il.Create(OpCodes.Ldarg_1);
+			var lRet = il.Create(OpCodes.Ret);
+
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldfld, fIsMiniMode));
+			il.Append(il.Create(OpCodes.Brfalse_S, lNormal));
+
+			il.Append(il.Create(OpCodes.Ldarg_1));
+			il.Append(il.Create(OpCodes.Ldstr, "__MINI_PAUSE__"));
+			il.Append(il.Create(OpCodes.Call, stringOpEqMethod));
+			il.Append(il.Create(OpCodes.Brfalse_S, lCheckResume));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Call, pauseMiniMethod));
+			il.Append(il.Create(OpCodes.Ret));
+
+			il.Append(lCheckResume);
+			il.Append(il.Create(OpCodes.Ldstr, "__MINI_RESUME__"));
+			il.Append(il.Create(OpCodes.Call, stringOpEqMethod));
+			il.Append(il.Create(OpCodes.Brfalse_S, lRet));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Call, resumeMiniMethod));
+			il.Append(lRet);
+
+			il.Append(lNormal);
+			il.Append(il.Create(OpCodes.Ldfld, fBottomText));
+			il.Append(il.Create(OpCodes.Ldarg_1));
+			il.Append(il.Create(OpCodes.Callvirt, origSetText));
+			il.Append(il.Create(OpCodes.Ret));
 		}
 
-		// 4. Patch OnStartCameraScanning: check _disposed and store _cameraProvider
+		// 3b. Patch StartCameraScanning: reuse _cameraExecutor if already alive
+		{
+			var il = startCameraScanningMethod.Body.GetILProcessor();
+			var newExecCall = startCameraScanningMethod.Body.Instructions
+				.First(i => i.Operand is MethodReference mr && mr.Name == "NewSingleThreadExecutor");
+			var ldargBeforeExec = newExecCall.Previous;
+			var stfldExec = newExecCall.Next;
+			var afterStfld = stfldExec.Next;
+
+			il.InsertBefore(ldargBeforeExec, il.Create(OpCodes.Ldarg_0));
+			il.InsertBefore(ldargBeforeExec, il.Create(OpCodes.Ldfld, fCameraExecutor));
+			il.InsertBefore(ldargBeforeExec, il.Create(OpCodes.Brfalse_S, ldargBeforeExec));
+			il.InsertBefore(ldargBeforeExec, il.Create(OpCodes.Ldarg_0));
+			il.InsertBefore(ldargBeforeExec, il.Create(OpCodes.Ldfld, fCameraExecutor));
+			il.InsertBefore(ldargBeforeExec, il.Create(OpCodes.Callvirt, getIsShutdownMethod));
+			il.InsertBefore(ldargBeforeExec, il.Create(OpCodes.Brfalse_S, afterStfld));
+		}
+
+		// 4. Patch OnStartCameraScanning: check _disposed || _isPaused and store _cameraProvider
 		var onStartScanning = previewType.Methods.First(m => m.Name == "OnStartCameraScanning");
 		{
 			var il = onStartScanning.Body.GetILProcessor();
 			var first = onStartScanning.Body.Instructions.First();
 			il.InsertBefore(first, il.Create(OpCodes.Ldarg_0));
 			il.InsertBefore(first, il.Create(OpCodes.Ldfld, fDisposed));
-			il.InsertBefore(first, il.Create(OpCodes.Brfalse_S, first));
+			il.InsertBefore(first, il.Create(OpCodes.Brtrue_S, first));
+			var lCheckPaused = il.Create(OpCodes.Ldarg_0);
+			var lRet = il.Create(OpCodes.Ret);
+			// Fix branch: let's insert clean guard instructions before first:
+			// Actually rebuild the 2 checks cleanly before first
+			var instrs = onStartScanning.Body.Instructions;
+			il.Remove(instrs[0]);
+			il.Remove(instrs[0]);
+			il.Remove(instrs[0]);
+
+			il.InsertBefore(first, il.Create(OpCodes.Ldarg_0));
+			il.InsertBefore(first, il.Create(OpCodes.Ldfld, fDisposed));
+			il.InsertBefore(first, il.Create(OpCodes.Brfalse_S, lCheckPaused));
 			il.InsertBefore(first, il.Create(OpCodes.Ret));
+			il.InsertBefore(first, lCheckPaused);
+			il.InsertBefore(first, il.Create(OpCodes.Ldfld, fIsPaused));
+			il.InsertBefore(first, il.Create(OpCodes.Brfalse_S, first));
+			il.InsertBefore(first, lRet);
 
 			// Find stloc.1 (stores ProcessCameraProvider)
 			var stloc1 = onStartScanning.Body.Instructions.First(i => i.OpCode == OpCodes.Stloc_1);
@@ -321,38 +498,49 @@ class Program
 			il.InsertAfter(stloc1, il.Create(OpCodes.Ldarg_0));
 		}
 
-		// 5. Patch BindCameraToLifecycle: check _disposed, use Platform.CurrentActivity instead of Context, bind 2 use cases in mini mode, skip touch/observer in mini mode
+		// 5. Patch BindCameraToLifecycle: check _disposed || _isPaused, safe Platform.CurrentActivity is MainActivity, 2 use cases in mini mode, relayout scheduling, _lifecycleObserver tracking, Application.Context Toast guarded by !_disposed
 		var bindCam = previewType.Methods.First(m => m.Name == "BindCameraToLifecycle");
 		{
 			var il = bindCam.Body.GetILProcessor();
 			var tryStart = bindCam.Body.ExceptionHandlers[0].TryStart;
-			var leaveTarget = bindCam.Body.ExceptionHandlers[0].HandlerEnd; // IL_00e4: ret
+			var leaveTarget = bindCam.Body.ExceptionHandlers[0].HandlerEnd;
 
 			// Replace: ldarg.0; call View::get_Context(); castclass MainActivity
-			// With:    call Platform::get_CurrentActivity(); castclass MainActivity
+			// With:    call Platform::get_CurrentActivity(); isinst MainActivity; dup; brtrue ok; pop; leave leaveTarget
 			var castMainAct = bindCam.Body.Instructions.First(i => i.OpCode == OpCodes.Castclass && i.Operand is TypeReference tr && tr.Name == "MainActivity");
 			var callGetCtx = castMainAct.Previous;
 			var ldarg0ForCtx = callGetCtx.Previous;
+			var stloc0AfterCast = castMainAct.Next;
 			il.Remove(ldarg0ForCtx);
 			il.Replace(callGetCtx, il.Create(OpCodes.Call, getCurrentActivityMethod));
+			var isInstMain = il.Create(OpCodes.Isinst, mainActivityType);
+			il.Replace(castMainAct, isInstMain);
+			il.InsertBefore(stloc0AfterCast, il.Create(OpCodes.Dup));
+			il.InsertBefore(stloc0AfterCast, il.Create(OpCodes.Brtrue_S, stloc0AfterCast));
+			il.InsertBefore(stloc0AfterCast, il.Create(OpCodes.Pop));
+			il.InsertBefore(stloc0AfterCast, il.Create(OpCodes.Leave, leaveTarget));
 
-			// Check _disposed at start of try
+			// Check _disposed || _isPaused at start of try
 			var firstOrigTry = tryStart;
-			var iCheck = il.Create(OpCodes.Ldarg_0);
-			il.InsertBefore(firstOrigTry, iCheck);
+			var iCheckDisp = il.Create(OpCodes.Ldarg_0);
+			var iCheckPaused = il.Create(OpCodes.Ldarg_0);
+			var iRetNull1 = il.Create(OpCodes.Leave, leaveTarget);
+			var iRetNull2 = il.Create(OpCodes.Leave, leaveTarget);
+			il.InsertBefore(firstOrigTry, iCheckDisp);
 			il.InsertBefore(firstOrigTry, il.Create(OpCodes.Ldfld, fDisposed));
+			il.InsertBefore(firstOrigTry, il.Create(OpCodes.Brfalse_S, iCheckPaused));
+			il.InsertBefore(firstOrigTry, iRetNull1);
+			il.InsertBefore(firstOrigTry, iCheckPaused);
+			il.InsertBefore(firstOrigTry, il.Create(OpCodes.Ldfld, fIsPaused));
 			il.InsertBefore(firstOrigTry, il.Create(OpCodes.Brfalse_S, firstOrigTry));
-			il.InsertBefore(firstOrigTry, il.Create(OpCodes.Leave, leaveTarget));
-			bindCam.Body.ExceptionHandlers[0].TryStart = iCheck;
+			il.InsertBefore(firstOrigTry, iRetNull2);
+			bindCam.Body.ExceptionHandlers[0].TryStart = iCheckDisp;
 
-			// Replace UseCase array construction (ldc.i4.3 -> check _isMiniMode: if mini use 2, else 3)
+			// UseCase array construction
 			var ldc3 = bindCam.Body.Instructions.First(i => i.OpCode == OpCodes.Ldc_I4_3);
 			var callBind = bindCam.Body.Instructions.First(i => i.OpCode == OpCodes.Callvirt && i.Operand is MethodReference mr && mr.Name == "BindToLifecycle");
-			// After ldc.i4.3 ... stelem.ref, before callvirt BindToLifecycle:
-			// Easiest: before ldc.i4.3, branch to miniBind if _isMiniMode!
 			var normalBindStart = ldc3;
 			var miniBindInstr = il.Create(OpCodes.Ldc_I4_2);
-			var afterBindStfld = callBind.Next; // stfld _camera
 
 			var vUseCases = new VariableDefinition(useCaseArrayRef);
 			bindCam.Body.Variables.Add(vUseCases);
@@ -366,11 +554,11 @@ class Program
 			il.InsertBefore(callBind, il.Create(OpCodes.Newarr, useCaseRef));
 			il.InsertBefore(callBind, il.Create(OpCodes.Dup));
 			il.InsertBefore(callBind, il.Create(OpCodes.Ldc_I4_0));
-			il.InsertBefore(callBind, il.Create(OpCodes.Ldarg_3)); // preview
+			il.InsertBefore(callBind, il.Create(OpCodes.Ldarg_3));
 			il.InsertBefore(callBind, il.Create(OpCodes.Stelem_Ref));
 			il.InsertBefore(callBind, il.Create(OpCodes.Dup));
 			il.InsertBefore(callBind, il.Create(OpCodes.Ldc_I4_1));
-			il.InsertBefore(callBind, il.Create(OpCodes.Ldarg_S, bindCam.Parameters[4])); // imageAnalyzer
+			il.InsertBefore(callBind, il.Create(OpCodes.Ldarg_S, bindCam.Parameters[4]));
 			il.InsertBefore(callBind, il.Create(OpCodes.Stelem_Ref));
 			il.InsertBefore(callBind, storeUseCasesInstr);
 			il.InsertBefore(callBind, il.Create(OpCodes.Ldarg_0));
@@ -378,9 +566,12 @@ class Program
 			il.InsertBefore(callBind, il.Create(OpCodes.Stfld, fBoundUseCases));
 			il.InsertBefore(callBind, il.Create(OpCodes.Ldloc, vUseCases));
 
-			// Also after SetLinearZoom(0.2f); pop; -> schedule ForceRelayout() (0ms, 150ms, 450ms), then if _isMiniMode: set _flashlight.Visibility = Gone (8) and leave!
-			var setZoomPop = bindCam.Body.Instructions.First(i => i.OpCode == OpCodes.Callvirt && i.Operand is MethodReference mr && mr.Name == "SetLinearZoom").Next; // pop
+			// Schedule ForceRelayout via cached _relayoutRunnable (0, 150ms, 450ms), then if _isMiniMode: hide _flashlight and leave
+			var setZoomPop = bindCam.Body.Instructions.First(i => i.OpCode == OpCodes.Callvirt && i.Operand is MethodReference mr && mr.Name == "SetLinearZoom").Next;
 			var afterPop = setZoomPop.Next;
+			var lSkipRelayout = il.Create(OpCodes.Ldarg_0);
+
+			// Reverse order InsertAfter(setZoomPop, ...):
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Leave, leaveTarget));
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Callvirt, setVisibilityMethod));
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldc_I4_8));
@@ -388,49 +579,70 @@ class Program
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldarg_0));
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Brfalse_S, afterPop));
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldfld, fIsMiniMode));
-			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldarg_0));
+			il.InsertAfter(setZoomPop, lSkipRelayout);
 
-			// PostDelayed(new Runnable(ForceRelayout), 900L)
-			il.InsertAfter(setZoomPop, il.Create(OpCodes.Pop));
-			il.InsertAfter(setZoomPop, il.Create(OpCodes.Callvirt, postDelayedMethod));
-			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldc_I8, 900L));
-			il.InsertAfter(setZoomPop, il.Create(OpCodes.Newobj, runnableCtor));
-			il.InsertAfter(setZoomPop, il.Create(OpCodes.Newobj, actionCtor));
-			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldftn, forceRelayoutMethod));
-			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldarg_0));
-			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldarg_0));
-
-			// PostDelayed(new Runnable(ForceRelayout), 450L)
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Pop));
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Callvirt, postDelayedMethod));
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldc_I8, 450L));
-			il.InsertAfter(setZoomPop, il.Create(OpCodes.Newobj, runnableCtor));
-			il.InsertAfter(setZoomPop, il.Create(OpCodes.Newobj, actionCtor));
-			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldftn, forceRelayoutMethod));
+			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldfld, fRelayoutRunnable));
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldarg_0));
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldarg_0));
 
-			// PostDelayed(new Runnable(ForceRelayout), 150L)
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Pop));
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Callvirt, postDelayedMethod));
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldc_I8, 150L));
-			il.InsertAfter(setZoomPop, il.Create(OpCodes.Newobj, runnableCtor));
-			il.InsertAfter(setZoomPop, il.Create(OpCodes.Newobj, actionCtor));
-			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldftn, forceRelayoutMethod));
+			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldfld, fRelayoutRunnable));
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldarg_0));
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldarg_0));
 
-			// Post(new Runnable(ForceRelayout))
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Pop));
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Callvirt, postMethod));
-			il.InsertAfter(setZoomPop, il.Create(OpCodes.Newobj, runnableCtor));
-			il.InsertAfter(setZoomPop, il.Create(OpCodes.Newobj, actionCtor));
-			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldftn, forceRelayoutMethod));
+			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldfld, fRelayoutRunnable));
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldarg_0));
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldarg_0));
+
+			il.InsertAfter(setZoomPop, il.Create(OpCodes.Brfalse_S, lSkipRelayout));
+			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldfld, fRelayoutRunnable));
+			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldarg_0));
+
+			// Track _lifecycleObserver so Dispose can RemoveObserver (RES-1)
+			var addObsCall = bindCam.Body.Instructions.First(i => i.OpCode == OpCodes.Callvirt && i.Operand is MethodReference mr && mr.Name == "AddObserver");
+			var newObsInstr = addObsCall.Previous;
+			var ldargForObs = newObsInstr.Previous;
+			var getLifecyleCall = ldargForObs.Previous;
+			var ldloc0ForLifecycle = getLifecyleCall.Previous;
+
+			var vObs = new VariableDefinition(lifecycleObserverRef);
+			bindCam.Body.Variables.Add(vObs);
+			il.InsertBefore(ldloc0ForLifecycle, il.Create(OpCodes.Ldarg_0));
+			il.InsertBefore(ldloc0ForLifecycle, il.Create(OpCodes.Ldfld, fLifecycleObserver));
+			il.InsertBefore(ldloc0ForLifecycle, il.Create(OpCodes.Brfalse_S, ldloc0ForLifecycle));
+			il.InsertBefore(ldloc0ForLifecycle, il.Create(OpCodes.Ldloc_0));
+			il.InsertBefore(ldloc0ForLifecycle, il.Create(OpCodes.Callvirt, getLifecyleCall.Operand as MethodReference));
+			il.InsertBefore(ldloc0ForLifecycle, il.Create(OpCodes.Ldarg_0));
+			il.InsertBefore(ldloc0ForLifecycle, il.Create(OpCodes.Ldfld, fLifecycleObserver));
+			il.InsertBefore(ldloc0ForLifecycle, il.Create(OpCodes.Callvirt, removeObserverMethod));
+
+			il.InsertBefore(addObsCall, il.Create(OpCodes.Stloc, vObs));
+			il.InsertBefore(addObsCall, il.Create(OpCodes.Ldarg_0));
+			il.InsertBefore(addObsCall, il.Create(OpCodes.Ldloc, vObs));
+			il.InsertBefore(addObsCall, il.Create(OpCodes.Stfld, fLifecycleObserver));
+			il.InsertBefore(addObsCall, il.Create(OpCodes.Ldloc, vObs));
+
+			// Guard catch block Toast with !_disposed and use Application.Context (ERR-3)
+			var toastCall = bindCam.Body.Instructions.First(i => i.Operand is MethodReference mr && mr.Name == "MakeText");
+			var ldargBeforeToast = bindCam.Body.Instructions.First(i => i.Offset >= bindCam.Body.ExceptionHandlers[0].HandlerStart.Offset && i.OpCode == OpCodes.Ldarg_0 && i.Next != null && i.Next.Operand is MethodReference mr && mr.Name == "get_Context");
+			var callCtxInToast = ldargBeforeToast.Next;
+			il.Remove(ldargBeforeToast);
+			var newCallAppCtx = il.Create(OpCodes.Call, getAppContextMethod);
+			il.Replace(callCtxInToast, newCallAppCtx);
+			il.InsertBefore(newCallAppCtx, il.Create(OpCodes.Ldarg_0));
+			il.InsertBefore(newCallAppCtx, il.Create(OpCodes.Ldfld, fDisposed));
+			il.InsertBefore(newCallAppCtx, il.Create(OpCodes.Brfalse_S, newCallAppCtx));
+			il.InsertBefore(newCallAppCtx, il.Create(OpCodes.Leave, leaveTarget));
 		}
 
-		// 6. Patch <>c__DisplayClass31_0::<BuildImageAnalyzer>b__0
+		// 6. Patch <>c__DisplayClass31_0::<BuildImageAnalyzer>b__0 (check _disposed || _isPaused)
 		var dispClass = previewType.NestedTypes.First(t => t.Name == "<>c__DisplayClass31_0");
 		var fThis = dispClass.Fields.First(f => f.Name == "<>4__this");
 		var fCaptured = dispClass.Fields.First(f => f.Name == "barcodeWasCaptured");
@@ -464,10 +676,15 @@ class Program
 			var lCheckMiniInterval = il.Create(OpCodes.Ldloc_1);
 			var lUpdateAndInvoke = il.Create(OpCodes.Ldarg_0);
 
-			// if (<>4__this._disposed) return;
+			// if (<>4__this._disposed || <>4__this._isPaused) return;
 			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Ldfld, fThis));
 			il.Append(il.Create(OpCodes.Ldfld, fDisposed));
+			il.Append(il.Create(OpCodes.Brtrue, lRet));
+
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldfld, fThis));
+			il.Append(il.Create(OpCodes.Ldfld, fIsPaused));
 			il.Append(il.Create(OpCodes.Brtrue, lRet));
 
 			// if (<>4__this._isMiniMode) goto lMini;
@@ -496,17 +713,15 @@ class Program
 			il.Append(il.Create(OpCodes.Call, linqFirstMethod));
 			il.Append(il.Create(OpCodes.Callvirt, actionInvokeMethod));
 			il.Append(il.Create(OpCodes.Ret));
-			il.Append(lNotMiniInvoke); // pop null delegate
+			il.Append(lNotMiniInvoke);
 			il.Append(il.Create(OpCodes.Pop));
 			il.Append(il.Create(OpCodes.Ret));
 
 			// Mini path:
-			// code = barcodes.First();
 			il.Append(lMini);
 			il.Append(il.Create(OpCodes.Call, linqFirstMethod));
 			il.Append(il.Create(OpCodes.Stloc_0));
 
-			// now = DateTime.UtcNow.Ticks / 10000L;
 			il.Append(il.Create(OpCodes.Call, getUtcNowMethod));
 			il.Append(il.Create(OpCodes.Stloc_2));
 			il.Append(il.Create(OpCodes.Ldloca_S, vDt));
@@ -515,7 +730,6 @@ class Program
 			il.Append(il.Create(OpCodes.Div));
 			il.Append(il.Create(OpCodes.Stloc_1));
 
-			// if (string.Equals(code, _lastMiniScanCode) && (now - _lastMiniScanTicks) < 1500L) return;
 			il.Append(il.Create(OpCodes.Ldloc_0));
 			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Ldfld, fThis));
@@ -531,7 +745,6 @@ class Program
 			il.Append(il.Create(OpCodes.Ldc_I8, 1500L));
 			il.Append(il.Create(OpCodes.Blt_S, lRet));
 
-			// if ((now - _lastMiniScanTicks) < 350L) return;
 			il.Append(lCheckMiniInterval);
 			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Ldfld, fThis));
@@ -540,7 +753,6 @@ class Program
 			il.Append(il.Create(OpCodes.Ldc_I8, 350L));
 			il.Append(il.Create(OpCodes.Blt_S, lRet));
 
-			// _lastMiniScanCode = code; _lastMiniScanTicks = now;
 			il.Append(lUpdateAndInvoke);
 			il.Append(il.Create(OpCodes.Ldfld, fThis));
 			il.Append(il.Create(OpCodes.Ldloc_0));
@@ -578,7 +790,7 @@ class Program
 			il.InsertBefore(first, il.Create(OpCodes.Ret));
 		}
 
-		// 8. Patch Dispose(bool): set _disposed = true, wrap camera torch/unbind/shutdown in try/catch, call _cameraProvider?.UnbindAll()
+		// 8. Patch Dispose(bool): _disposed=true, _isPaused=true, unhook ChildViewAdded, RemoveCallbacks, RemoveObserver, torch off, Unbind, Shutdown executor & null, base.Dispose
 		var disposeMethod = previewType.Methods.First(m => m.Name == "Dispose");
 		{
 			var baseDispose = disposeMethod.Body.Instructions
@@ -604,13 +816,113 @@ class Program
 			il.Body.Instructions.Clear();
 			il.Body.ExceptionHandlers.Clear();
 			il.Body.Variables.Clear();
+			il.Body.InitLocals = true;
+			var vCompAct = new VariableDefinition(componentActivityRef);
+			il.Body.Variables.Add(vCompAct);
 
 			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Ldc_I4_1));
 			il.Append(il.Create(OpCodes.Stfld, fDisposed));
 
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldc_I4_1));
+			il.Append(il.Create(OpCodes.Stfld, fIsPaused));
+
+			// try { if (_previewView != null && _childAddedHandler != null) { _previewView.ChildViewAdded -= _childAddedHandler; _childAddedHandler = null; } } catch {}
+			var tryChildStart = il.Create(OpCodes.Ldarg_0);
+			var afterTryChild = il.Create(OpCodes.Ldarg_0);
+			var lEndTryChild = il.Create(OpCodes.Leave_S, afterTryChild);
+			var tryChildCatch = il.Create(OpCodes.Pop);
+			il.Append(tryChildStart);
+			il.Append(il.Create(OpCodes.Ldfld, fPreviewView));
+			il.Append(il.Create(OpCodes.Brfalse_S, lEndTryChild));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldfld, fChildAddedHandler));
+			il.Append(il.Create(OpCodes.Brfalse_S, lEndTryChild));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldfld, fPreviewView));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldfld, fChildAddedHandler));
+			il.Append(il.Create(OpCodes.Callvirt, removeChildViewAddedMethod));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldnull));
+			il.Append(il.Create(OpCodes.Stfld, fChildAddedHandler));
+			il.Append(lEndTryChild);
+			il.Append(tryChildCatch);
+			il.Append(il.Create(OpCodes.Leave_S, afterTryChild));
+			il.Body.ExceptionHandlers.Add(new ExceptionHandler(ExceptionHandlerType.Catch)
+			{
+				CatchType = exceptionTypeRef,
+				TryStart = tryChildStart,
+				TryEnd = tryChildCatch,
+				HandlerStart = tryChildCatch,
+				HandlerEnd = afterTryChild
+			});
+
+			// try { if (_relayoutRunnable != null) { RemoveCallbacks(_relayoutRunnable); _relayoutRunnable = null; } } catch {}
+			var tryCbStart = afterTryChild;
+			var afterTryCb = il.Create(OpCodes.Ldarg_0);
+			var lEndTryCb = il.Create(OpCodes.Leave_S, afterTryCb);
+			var tryCbCatch = il.Create(OpCodes.Pop);
+			il.Append(tryCbStart);
+			il.Append(il.Create(OpCodes.Ldfld, fRelayoutRunnable));
+			il.Append(il.Create(OpCodes.Brfalse_S, lEndTryCb));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldfld, fRelayoutRunnable));
+			il.Append(il.Create(OpCodes.Callvirt, removeCallbacksMethod));
+			il.Append(il.Create(OpCodes.Pop));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldnull));
+			il.Append(il.Create(OpCodes.Stfld, fRelayoutRunnable));
+			il.Append(lEndTryCb);
+			il.Append(tryCbCatch);
+			il.Append(il.Create(OpCodes.Leave_S, afterTryCb));
+			il.Body.ExceptionHandlers.Add(new ExceptionHandler(ExceptionHandlerType.Catch)
+			{
+				CatchType = exceptionTypeRef,
+				TryStart = tryCbStart,
+				TryEnd = tryCbCatch,
+				HandlerStart = tryCbCatch,
+				HandlerEnd = afterTryCb
+			});
+
+			// try { if (_lifecycleObserver != null) { var act = Platform.CurrentActivity as ComponentActivity; if (act != null) act.Lifecycle.RemoveObserver(_lifecycleObserver); _lifecycleObserver = null; } } catch {}
+			var tryObsStart = afterTryCb;
+			var afterTryObs = il.Create(OpCodes.Ldarg_0);
+			var lClearObsNull = il.Create(OpCodes.Ldarg_0);
+			var lEndTryObs = il.Create(OpCodes.Leave_S, afterTryObs);
+			var tryObsCatch = il.Create(OpCodes.Pop);
+			il.Append(tryObsStart);
+			il.Append(il.Create(OpCodes.Ldfld, fLifecycleObserver));
+			il.Append(il.Create(OpCodes.Brfalse_S, lEndTryObs));
+			il.Append(il.Create(OpCodes.Call, getCurrentActivityMethod));
+			il.Append(il.Create(OpCodes.Isinst, componentActivityRef));
+			il.Append(il.Create(OpCodes.Stloc_0));
+			il.Append(il.Create(OpCodes.Ldloc_0));
+			il.Append(il.Create(OpCodes.Brfalse_S, lClearObsNull));
+			il.Append(il.Create(OpCodes.Ldloc_0));
+			il.Append(il.Create(OpCodes.Callvirt, getComponentActivityLifecycleMethod));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldfld, fLifecycleObserver));
+			il.Append(il.Create(OpCodes.Callvirt, removeObserverMethod));
+			il.Append(lClearObsNull);
+			il.Append(il.Create(OpCodes.Ldnull));
+			il.Append(il.Create(OpCodes.Stfld, fLifecycleObserver));
+			il.Append(lEndTryObs);
+			il.Append(tryObsCatch);
+			il.Append(il.Create(OpCodes.Leave_S, afterTryObs));
+			il.Body.ExceptionHandlers.Add(new ExceptionHandler(ExceptionHandlerType.Catch)
+			{
+				CatchType = exceptionTypeRef,
+				TryStart = tryObsStart,
+				TryEnd = tryObsCatch,
+				HandlerStart = tryObsCatch,
+				HandlerEnd = afterTryObs
+			});
+
 			// try { if (_camera != null && _camera.CameraInfo.HasFlashUnit) _camera.CameraControl.EnableTorch(false); } catch {}
-			var try1Start = il.Create(OpCodes.Ldarg_0);
+			var try1Start = afterTryObs;
 			var afterTry1 = il.Create(OpCodes.Ldarg_0);
 			var lNoTorch = il.Create(OpCodes.Leave_S, afterTry1);
 			var try1End = il.Create(OpCodes.Pop);
@@ -681,7 +993,7 @@ class Program
 				HandlerEnd = afterTry2
 			});
 
-			// try { if (_cameraExecutor != null) _cameraExecutor.Shutdown(); } catch {}
+			// try { if (_cameraExecutor != null) { _cameraExecutor.Shutdown(); _cameraExecutor = null; } } catch {}
 			var try3Start = afterTry2;
 			var afterTry3 = il.Create(OpCodes.Ldarg_0);
 			var lEndTry3 = il.Create(OpCodes.Leave_S, afterTry3);
@@ -693,6 +1005,9 @@ class Program
 			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Ldfld, fCameraExecutor));
 			il.Append(il.Create(OpCodes.Callvirt, shutdownMethod));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldnull));
+			il.Append(il.Create(OpCodes.Stfld, fCameraExecutor));
 			il.Append(lEndTry3);
 			il.Append(try3End);
 			il.Append(il.Create(OpCodes.Leave_S, afterTry3));
@@ -709,6 +1024,102 @@ class Program
 			il.Append(il.Create(OpCodes.Ldarg_1));
 			il.Append(il.Create(OpCodes.Call, baseDispose));
 			il.Append(il.Create(OpCodes.Ret));
+		}
+
+		// 9. Patch QrCodePreviewRenderer: override OnElementPropertyChanged to forward TopText and BottomText changes dynamically
+		{
+			var xfPlatformAsm = resolver.Resolve(AssemblyNameReference.Parse("Xamarin.Forms.Platform.Android"));
+			var viewRendererGeneric = xfPlatformAsm.MainModule.Types.First(t => t.FullName == "Xamarin.Forms.Platform.Android.ViewRenderer`2");
+			var coreAsm = resolver.Resolve(AssemblyNameReference.Parse("TransportMobileClient"));
+			var xfQrPreviewTypeRef = mod.ImportReference(coreAsm.MainModule.Types.First(t => t.FullName == "TransportMobileClient.Views.QrCodePreview"));
+			var previewTypeRef = previewType;
+
+			var systemAsm = resolver.Resolve(AssemblyNameReference.Parse("System"));
+			var propChangedArgsType = systemAsm.MainModule.Types.First(t => t.FullName == "System.ComponentModel.PropertyChangedEventArgs");
+			var propChangedArgsRef = mod.ImportReference(propChangedArgsType);
+			var getPropertyNameMethod = mod.ImportReference(propChangedArgsType.Methods.First(m => m.Name == "get_PropertyName"));
+
+			var baseRendererInstance = (GenericInstanceType)rendererType.BaseType;
+			var baseOnElemPropChanged = new MethodReference("OnElementPropertyChanged", mod.TypeSystem.Void, baseRendererInstance)
+			{
+				HasThis = true,
+				Parameters =
+				{
+					new ParameterDefinition(objectTypeRef),
+					new ParameterDefinition(propChangedArgsRef)
+				}
+			};
+
+			var onElemChangedOrig = rendererType.Methods.First(m => m.Name == "OnElementChanged");
+			var getControlMethod = onElemChangedOrig.Body.Instructions
+				.Select(i => i.Operand as MethodReference)
+				.First(mr => mr != null && mr.Name == "get_Control");
+			var getElementMethod = new MethodReference("get_Element", baseRendererInstance.ElementType.Resolve().GenericParameters[0], baseRendererInstance)
+			{
+				HasThis = true
+			};
+
+			var xfQrTypeDef = coreAsm.MainModule.Types.First(t => t.FullName == "TransportMobileClient.Views.QrCodePreview");
+			var xfGetTopText = mod.ImportReference(xfQrTypeDef.Methods.First(m => m.Name == "get_TopText"));
+			var xfGetBottomText = mod.ImportReference(xfQrTypeDef.Methods.First(m => m.Name == "get_BottomText"));
+			var androidSetTopText = previewType.Methods.First(m => m.Name == "set_TopText");
+
+			var onPropChangedMethod = new MethodDefinition(
+				"OnElementPropertyChanged",
+				MethodAttributes.Family | MethodAttributes.HideBySig | MethodAttributes.Virtual,
+				mod.TypeSystem.Void);
+			onPropChangedMethod.Parameters.Add(new ParameterDefinition("sender", ParameterAttributes.None, objectTypeRef));
+			onPropChangedMethod.Parameters.Add(new ParameterDefinition("e", ParameterAttributes.None, propChangedArgsRef));
+			{
+				var il = onPropChangedMethod.Body.GetILProcessor();
+				var lRet = il.Create(OpCodes.Ret);
+				var lCheckTop = il.Create(OpCodes.Ldarg_2);
+
+				il.Append(il.Create(OpCodes.Ldarg_0));
+				il.Append(il.Create(OpCodes.Ldarg_1));
+				il.Append(il.Create(OpCodes.Ldarg_2));
+				il.Append(il.Create(OpCodes.Call, baseOnElemPropChanged));
+
+				il.Append(il.Create(OpCodes.Ldarg_0));
+				il.Append(il.Create(OpCodes.Call, getControlMethod));
+				il.Append(il.Create(OpCodes.Brfalse_S, lRet));
+
+				il.Append(il.Create(OpCodes.Ldarg_0));
+				il.Append(il.Create(OpCodes.Call, getElementMethod));
+				il.Append(il.Create(OpCodes.Brfalse_S, lRet));
+
+				// if (e.PropertyName == "BottomText") Control.BottomText = Element.BottomText;
+				il.Append(il.Create(OpCodes.Ldarg_2));
+				il.Append(il.Create(OpCodes.Callvirt, getPropertyNameMethod));
+				il.Append(il.Create(OpCodes.Ldstr, "BottomText"));
+				il.Append(il.Create(OpCodes.Call, stringOpEqMethod));
+				il.Append(il.Create(OpCodes.Brfalse_S, lCheckTop));
+
+				il.Append(il.Create(OpCodes.Ldarg_0));
+				il.Append(il.Create(OpCodes.Call, getControlMethod));
+				il.Append(il.Create(OpCodes.Ldarg_0));
+				il.Append(il.Create(OpCodes.Call, getElementMethod));
+				il.Append(il.Create(OpCodes.Callvirt, xfGetBottomText));
+				il.Append(il.Create(OpCodes.Callvirt, setBottomText));
+				il.Append(il.Create(OpCodes.Ret));
+
+				// if (e.PropertyName == "TopText") Control.TopText = Element.TopText;
+				il.Append(lCheckTop);
+				il.Append(il.Create(OpCodes.Callvirt, getPropertyNameMethod));
+				il.Append(il.Create(OpCodes.Ldstr, "TopText"));
+				il.Append(il.Create(OpCodes.Call, stringOpEqMethod));
+				il.Append(il.Create(OpCodes.Brfalse_S, lRet));
+
+				il.Append(il.Create(OpCodes.Ldarg_0));
+				il.Append(il.Create(OpCodes.Call, getControlMethod));
+				il.Append(il.Create(OpCodes.Ldarg_0));
+				il.Append(il.Create(OpCodes.Call, getElementMethod));
+				il.Append(il.Create(OpCodes.Callvirt, xfGetTopText));
+				il.Append(il.Create(OpCodes.Callvirt, androidSetTopText));
+
+				il.Append(lRet);
+			}
+			rendererType.Methods.Add(onPropChangedMethod);
 		}
 
 		asm.Write(outputDll);

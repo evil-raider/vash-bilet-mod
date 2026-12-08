@@ -40,12 +40,14 @@ public class MainPage : BaseContentPage
 		if (_observedRouteVm != null)
 		{
 			_observedRouteVm.PropertyChanged -= OnRouteVmPropertyChanged;
+			_observedRouteVm.MiniScannerDisposeRequested -= OnMiniScannerDisposeRequested;
 			_observedRouteVm = null;
 		}
 		if (BindingContext is MainVM mainVm && mainVm.RouteVM != null)
 		{
 			_observedRouteVm = mainVm.RouteVM;
 			_observedRouteVm.PropertyChanged += OnRouteVmPropertyChanged;
+			_observedRouteVm.MiniScannerDisposeRequested += OnMiniScannerDisposeRequested;
 			UpdateMiniScannerView();
 		}
 		else
@@ -60,6 +62,30 @@ public class MainPage : BaseContentPage
 		{
 			UpdateMiniScannerView();
 		}
+	}
+
+	private void OnMiniScannerDisposeRequested()
+	{
+		Device.BeginInvokeOnMainThread(() =>
+		{
+			if (_miniScannerHost != null)
+			{
+				_miniScannerHost.Content = null;
+				_miniScannerHost.IsVisible = false;
+			}
+			if (_miniScannerFrame != null)
+			{
+				_miniScannerFrame.IsVisible = false;
+			}
+			if (_qrFrameOverlay != null)
+			{
+				_qrFrameOverlay.IsVisible = false;
+			}
+			if (_placeholderQrImage != null)
+			{
+				_placeholderQrImage.IsVisible = true;
+			}
+		});
 	}
 
 	private void UpdateMiniScannerView()
@@ -101,23 +127,34 @@ public class MainPage : BaseContentPage
 				preview.SetBinding(QrCodePreview.QrCodeScannedCommandProperty, new Binding("RouteVM.MiniQrCodeScannedCmd"));
 				_miniScannerHost.Content = preview;
 			}
+			else if (_miniScannerHost.Content is QrCodePreview existing)
+			{
+				existing.BottomText = "__MINI_RESUME__";
+			}
 		}
 		else
 		{
-			_miniScannerHost.IsVisible = false;
-			if (_miniScannerFrame != null)
+			// Keep the native camera view alive (paused) to avoid black/white flashes on resume
+			if (_miniScannerHost.Content is QrCodePreview existing)
 			{
-				_miniScannerFrame.IsVisible = false;
+				existing.BottomText = "__MINI_PAUSE__";
 			}
-			if (_qrFrameOverlay != null)
+			else
 			{
-				_qrFrameOverlay.IsVisible = false;
+				_miniScannerHost.IsVisible = false;
+				if (_miniScannerFrame != null)
+				{
+					_miniScannerFrame.IsVisible = false;
+				}
+				if (_qrFrameOverlay != null)
+				{
+					_qrFrameOverlay.IsVisible = false;
+				}
+				if (_placeholderQrImage != null)
+				{
+					_placeholderQrImage.IsVisible = true;
+				}
 			}
-			if (_placeholderQrImage != null)
-			{
-				_placeholderQrImage.IsVisible = true;
-			}
-			_miniScannerHost.Content = null;
 		}
 	}
 
@@ -1558,7 +1595,36 @@ public class MainPage : BaseContentPage
 		tapOverlay.GestureRecognizers.Add(tapGestureRecognizer4);
 		qrContainer.Children.Add(tapOverlay);
 
-		grid8.Children.Add(qrContainer);
+		Label noticeLabel = new Label
+		{
+			FontSize = 13.0,
+			TextColor = Color.FromHex("#B3261E"),
+			HorizontalTextAlignment = TextAlignment.Center
+		};
+		noticeLabel.SetBinding(Label.TextProperty, new Binding("RouteVM.MiniScannerNoticeText"));
+		Frame noticeFrame = new Frame
+		{
+			CornerRadius = 8f,
+			HasShadow = false,
+			Padding = new Thickness(10.0, 6.0),
+			Margin = new Thickness(8.0, 0.0, 8.0, 4.0),
+			BackgroundColor = Color.FromHex("#FDECEA"),
+			BorderColor = Color.Transparent,
+			HorizontalOptions = LayoutOptions.Center,
+			IsVisible = false,
+			Content = noticeLabel
+		};
+		noticeFrame.SetBinding(VisualElement.IsVisibleProperty, new Binding("RouteVM.IsMiniScannerNoticeVisible"));
+		StackLayout qrStack = new StackLayout
+		{
+			Spacing = 0.0,
+			HorizontalOptions = LayoutOptions.Center,
+			VerticalOptions = LayoutOptions.Center
+		};
+		qrStack.SetValue(Grid.RowProperty, 0);
+		qrStack.Children.Add(qrContainer);
+		qrStack.Children.Add(noticeFrame);
+		grid8.Children.Add(qrStack);
 		grid7.SetValue(Grid.RowProperty, 1);
 		grid7.SetValue(View.MarginProperty, new Thickness(10.0, 5.0, 10.0, 10.0));
 		bindingExtension27.Mode = BindingMode.OneWay;

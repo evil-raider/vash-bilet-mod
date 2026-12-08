@@ -62,12 +62,15 @@ public class MainMasterDetailVM : ViewModelBase, IDestructible
 
 	public ICommand LogoutCmd => new DelegateCommandAsync(LogoutWithConfirmation);
 
-	public MainMasterDetailVM(CommonServices commonServices, IUserDataStorage userData, IBackgroundTaskManagerActor worker, SqliteRepository rep)
+	private readonly AutoBuyFlowCoordinator _autoBuyFlow;
+
+	public MainMasterDetailVM(CommonServices commonServices, IUserDataStorage userData, IBackgroundTaskManagerActor worker, SqliteRepository rep, AutoBuyFlowCoordinator autoBuyFlow)
 		: base(commonServices)
 	{
 		_userData = userData;
 		_worker = worker;
 		_rep = rep;
+		_autoBuyFlow = autoBuyFlow;
 		LoadPhoneNumber();
 		Log.Debug("MainMasterDetailVM(): starting background services");
 		_worker.Start();
@@ -273,6 +276,7 @@ public class MainMasterDetailVM : ViewModelBase, IDestructible
 			{
 				return;
 			}
+			_autoBuyFlow.Clear();
 			await Busy.Show("Выход...");
 			Log.Debug("Logout(): stopping background services");
 			_worker.Stop();
