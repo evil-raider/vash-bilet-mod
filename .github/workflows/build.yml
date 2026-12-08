@@ -1,0 +1,79 @@
+name: Build & Release VashBilet Mod
+
+on:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - 'README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install build tools (python3-lz4, zipalign, apksigner)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-lz4 zipalign apksigner
+
+      - name: Unpack original base APKS from orig/
+        run: |
+          mkdir -p work
+          cat orig/Ваш_Билет_v2.11.7_1c94.zip.* > work/orig_bundle.zip
+          unzip -o -j work/orig_bundle.zip -d work/orig_extract
+          mv work/orig_extract/*.apks work/VashBilet_v2.11.7_orig.apks
+          rm -rf work/orig_bundle.zip work/orig_extract
+
+      - name: Restore signing keystore
+        env:
+          MOD_KEYSTORE_BASE64: ${{ secrets.MOD_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$MOD_KEYSTORE_BASE64" ]; then
+            echo "$MOD_KEYSTORE_BASE64" | base64 -d > work/mod.keystore
+            echo "Restored persistent mod.keystore from secret"
+          fi
+
+      - name: Unpack base APKS and extract reference DLLs
+        run: python3 scripts/prepare_base.py work/VashBilet_v2.11.7_orig.apks work
+
+      - name: Build TransportMobileClient.dll
+        run: dotnet build src/TransportMobileClient/TransportMobileClient.csproj -c Release -v minimal
+
+      - name: Patch TransportMobileClient.Android.dll
+        run: dotnet run --project tools/PatchAndroidDll -- work/dlls work/patched_android.dll
+
+      - name: Repack and sign APKS
+        run: |
+          VER="${{ github.run_number }}"
+          OUT_FILE="out/VashBilet_v2.11.7_mod_v${VER}.apks"
+          python3 scripts/build_apks.py work "$OUT_FILE" work/mod.keystore
+          echo "OUT_FILE=$OUT_FILE" >> "$GITHUB_ENV"
+          echo "MOD_VER=$VER" >> "$GITHUB_ENV"
+
+      - name: Upload APKS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VashBilet_v2.11.7_mod_v${{ env.MOD_VER }}
+          path: ${{ env.OUT_FILE }}
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v2.11.7-mod.${MOD_VER}"
+          TITLE="Ваш Билет v2.11.7 (mod v${MOD_VER})"
+          COMMIT_MSG="$(git log -1 --pretty=%B)"
+          gh release create "$TAG" "$OUT_FILE" \
+            --title "$TITLE" \
+            --notes "$COMMIT_MSG"
