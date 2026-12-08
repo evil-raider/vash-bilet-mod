@@ -163,7 +163,7 @@ public class MainVM : ViewModelBase, INavigatedAware, IDestructible, IInitialize
 			if (!RouteVM.IsRouteVisible)
 			{
 				RouteVM.SetPageActive(true);
-				await RouteVM.StartMiniScannerIfReadyAsync();
+				await RouteVM.RestartMiniScannerIfReadyAsync();
 				await TryAutoReplenishIfNeededAsync();
 			}
 		}
@@ -224,7 +224,7 @@ public class MainVM : ViewModelBase, INavigatedAware, IDestructible, IInitialize
 				if (!RouteVM.IsRouteVisible)
 				{
 					RouteVM.SetPageActive(true);
-					await RouteVM.StartMiniScannerIfReadyAsync();
+					await RouteVM.RestartMiniScannerIfReadyAsync();
 				}
 			}
 		}

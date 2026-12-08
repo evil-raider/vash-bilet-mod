@@ -35,6 +35,8 @@ public class SettingsVM : ViewModelBase, IInitializeAsync, IDestructible
 
 	private readonly AutoReplenishmentSettingsService _autoReplenishmentSettings;
 
+	private readonly TransportMobileClient.Services.IKeyboard _keyboard;
+
 	private readonly IApp _app;
 
 	private readonly SubscriptionList _subscriptions;
@@ -240,7 +242,7 @@ public class SettingsVM : ViewModelBase, IInitializeAsync, IDestructible
 
 	public ICommand SaveCmd => new DelegateCommandAsync(OnSave);
 
-	public SettingsVM(CommonServices commonServices, IUserDataStorage userData, SqliteRepository rep, ISetAutoReplenishmentInteractor setAutoReplenishmentInteractor, IServerClient server, IBankListLoader bankListLoader, AutoUseSettingsService autoUseSettings, AutoBuySettingsService autoBuySettings, AutoReplenishmentSettingsService autoReplenishmentSettings, IApp app)
+	public SettingsVM(CommonServices commonServices, IUserDataStorage userData, SqliteRepository rep, ISetAutoReplenishmentInteractor setAutoReplenishmentInteractor, IServerClient server, IBankListLoader bankListLoader, AutoUseSettingsService autoUseSettings, AutoBuySettingsService autoBuySettings, AutoReplenishmentSettingsService autoReplenishmentSettings, TransportMobileClient.Services.IKeyboard keyboard, IApp app)
 		: base(commonServices)
 	{
 		_userData = userData;
@@ -251,6 +253,7 @@ public class SettingsVM : ViewModelBase, IInitializeAsync, IDestructible
 		_autoUseSettings = autoUseSettings;
 		_autoBuySettings = autoBuySettings;
 		_autoReplenishmentSettings = autoReplenishmentSettings;
+		_keyboard = keyboard;
 		_app = app;
 		_subscriptions = SubscriptionList.New(Events.SubscribeUI<ActiveSbpSubscriptionsUpdated>(OnActiveSbpSubscriptionsUpdated));
 	}
@@ -504,9 +507,10 @@ public class SettingsVM : ViewModelBase, IInitializeAsync, IDestructible
 			try
 			{
 				await ShowBusy("Сохранение настроек...");
+				_keyboard.HideKeyboard();
 				await Save();
-				await Navigation.GoBackAsync();
 				await HideBusy();
+				await Navigation.GoBackAsync();
 			}
 			catch (Exception ex)
 			{

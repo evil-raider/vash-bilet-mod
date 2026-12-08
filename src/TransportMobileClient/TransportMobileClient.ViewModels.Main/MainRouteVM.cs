@@ -409,6 +409,16 @@ public class MainRouteVM : ViewModelBase
 
 	private bool _isStartingMiniScanner;
 
+	public async Task RestartMiniScannerIfReadyAsync()
+	{
+		if (IsMiniScannerActive)
+		{
+			StopMiniScanner();
+			await Task.Delay(120);
+		}
+		await StartMiniScannerIfReadyAsync();
+	}
+
 	public async Task StartMiniScannerIfReadyAsync()
 	{
 		if (!_device.IsAndroidPlatform || !_isPageActive || IsRouteSelected() || IsBusy)

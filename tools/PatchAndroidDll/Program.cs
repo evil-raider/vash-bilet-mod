@@ -390,6 +390,16 @@ class Program
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldfld, fIsMiniMode));
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldarg_0));
 
+			// PostDelayed(new Runnable(ForceRelayout), 900L)
+			il.InsertAfter(setZoomPop, il.Create(OpCodes.Pop));
+			il.InsertAfter(setZoomPop, il.Create(OpCodes.Callvirt, postDelayedMethod));
+			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldc_I8, 900L));
+			il.InsertAfter(setZoomPop, il.Create(OpCodes.Newobj, runnableCtor));
+			il.InsertAfter(setZoomPop, il.Create(OpCodes.Newobj, actionCtor));
+			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldftn, forceRelayoutMethod));
+			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldarg_0));
+			il.InsertAfter(setZoomPop, il.Create(OpCodes.Ldarg_0));
+
 			// PostDelayed(new Runnable(ForceRelayout), 450L)
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Pop));
 			il.InsertAfter(setZoomPop, il.Create(OpCodes.Callvirt, postDelayedMethod));
