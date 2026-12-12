@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using NLog;
 using Xamarin.Essentials;
+using Xamarin.Forms;
 
 namespace TransportMobileClient.Utils;
 
@@ -12,7 +15,13 @@ public static class Diag
 
 	private static readonly ILogger Logger = Logs.Get("DIAG");
 
+	private static readonly ConditionalWeakTable<object, WeakReference<object>> NativeViews = new ConditionalWeakTable<object, WeakReference<object>>();
+
 	private static bool? _enabled;
+
+	private static int _warmupStartTick;
+
+	public static Func<object, string> NativePreviewFormatter { get; set; }
 
 	public static bool Enabled
 	{
@@ -53,6 +62,19 @@ public static class Diag
 		}
 	}
 
+	public static bool IsEnabled() => Enabled;
+
+	public static int Id(object obj) => obj == null ? 0 : RuntimeHelpers.GetHashCode(obj);
+
+	public static string ObjTag(object obj)
+	{
+		if (obj == null)
+		{
+			return "null";
+		}
+		return $"{obj.GetType().Name}#{RuntimeHelpers.GetHashCode(obj):X}";
+	}
+
 	public static void Write(string tag, string message, [CallerMemberName] string caller = "")
 	{
 		if (!Enabled)
@@ -67,4 +89,207 @@ public static class Diag
 		{
 		}
 	}
+
+	public static void WriteNative(string tag, string message)
+	{
+		if (!Enabled)
+		{
+			return;
+		}
+		try
+		{
+			Logger.Debug($"[{tag}] t{Environment.CurrentManagedThreadId} {message}");
+		}
+		catch
+		{
+		}
+	}
+
+	public static void WriteObj(string tag, string message, object obj)
+	{
+		if (!Enabled)
+		{
+			return;
+		}
+		try
+		{
+			Logger.Debug($"[{tag}] t{Environment.CurrentManagedThreadId} {message} obj={ObjTag(obj)}");
+		}
+		catch
+		{
+		}
+	}
+
+	public static void WriteNativeEx(string tag, string context, Exception ex)
+	{
+		if (!Enabled)
+		{
+			return;
+		}
+		try
+		{
+			Logger.Error(ex, $"[{tag}] t{Environment.CurrentManagedThreadId} {context}");
+		}
+		catch
+		{
+		}
+	}
+
+	public static void RegisterNativeView(object xfView, object nativeView)
+	{
+		if (xfView == null || nativeView == null)
+		{
+			return;
+		}
+		try
+		{
+			lock (NativeViews)
+			{
+				NativeViews.Remove(xfView);
+				NativeViews.Add(xfView, new WeakReference<object>(nativeView));
+			}
+		}
+		catch
+		{
+		}
+	}
+
+	public static string InspectNativePreview(object xfView)
+	{
+		if (!Enabled || xfView == null)
+		{
+			return "";
+		}
+		try
+		{
+			WeakReference<object> wr;
+			lock (NativeViews)
+			{
+				if (!NativeViews.TryGetValue(xfView, out wr))
+				{
+					return "noNativeLink";
+				}
+			}
+			if (wr == null || !wr.TryGetTarget(out object target) || target == null)
+			{
+				return "nativeGCd";
+			}
+			Func<object, string> fmt = NativePreviewFormatter;
+			if (fmt == null)
+			{
+				return "noFormatter(" + ObjTag(target) + ")";
+			}
+			return fmt(target) ?? "nullFmt";
+		}
+		catch (Exception ex)
+		{
+			return "inspectErr:" + ex.GetType().Name + ":" + ex.Message;
+		}
+	}
+
+	public static string FormatNativePreviewState(
+		object previewObj,
+		bool disposed,
+		bool paused,
+		bool mini,
+		bool hasCam,
+		bool hasProvider,
+		bool hasBoundUseCases,
+		bool attached,
+		int winVis,
+		int vis,
+		int w,
+		int h,
+		int pvW,
+		int pvH,
+		int pvChildren,
+		string streamState,
+		bool texAvail,
+		int childW,
+		int childH,
+		object viewAct,
+		string viewActState,
+		object curAct,
+		string curActState)
+	{
+		return $"native={ObjTag(previewObj)} disp={disposed} paused={paused} mini={mini} cam={hasCam} prov={hasProvider} bound={hasBoundUseCases} att={attached} winVis={winVis} vis={vis} sz={w}x{h} pv={pvW}x{pvH} pvCh={pvChildren} stream={streamState ?? "null"} ch0={childW}x{childH}(texAvail={texAvail}) viewAct={ObjTag(viewAct)}[{viewActState ?? "?"}] curAct={ObjTag(curAct)}[{curActState ?? "?"}]";
+	}
+
+	public static void WarmupStart()
+	{
+		_warmupStartTick = Environment.TickCount;
+		if (Enabled)
+		{
+			WriteNative("Warmup", "ProcessCameraProvider.GetInstance started");
+		}
+	}
+
+	public static void WarmupEnd(bool hasBack, bool hasFront, Exception ex)
+	{
+		if (!Enabled)
+		{
+			return;
+		}
+		int elapsed = Environment.TickCount - _warmupStartTick;
+		if (ex != null)
+		{
+			WriteNativeEx("Warmup", $"Warmup failed after {elapsed}ms", ex);
+		}
+		else
+		{
+			WriteNative("Warmup", $"Warmup ready elapsed={elapsed}ms back={hasBack} front={hasFront}");
+		}
+	}
+
+	public static string NavStack()
+	{
+		if (!Enabled)
+		{
+			return "";
+		}
+		try
+		{
+			Page main = Application.Current?.MainPage;
+			if (main == null)
+			{
+				return "MainPage=null";
+			}
+			List<string> parts = new List<string>();
+			if (main is MasterDetailPage mdp)
+			{
+				parts.Add($"MDP(presented={mdp.IsPresented})");
+				parts.Add(FormatNavContainer(mdp.Detail));
+			}
+			else
+			{
+				parts.Add(FormatNavContainer(main));
+			}
+			return string.Join(" | ", parts);
+		}
+		catch (Exception ex)
+		{
+			return "navErr:" + ex.Message;
+		}
+	}
+
+	private static string FormatNavContainer(Page p)
+	{
+		if (p == null)
+		{
+			return "null";
+		}
+		if (p is NavigationPage np)
+		{
+			string stack = string.Join("/", np.Navigation.NavigationStack.Select(ObjTag));
+			string modals = np.Navigation.ModalStack.Count > 0
+				? " modals=[" + string.Join(",", np.Navigation.ModalStack.Select(ObjTag)) + "]"
+				: "";
+			return $"Nav[{stack}] cur={ObjTag(np.CurrentPage)}{modals}";
+		}
+		string m2 = p.Navigation?.ModalStack?.Count > 0
+			? " modals=[" + string.Join(",", p.Navigation.ModalStack.Select(ObjTag)) + "]"
+			: "";
+		return ObjTag(p) + m2;
+	}
 }
+

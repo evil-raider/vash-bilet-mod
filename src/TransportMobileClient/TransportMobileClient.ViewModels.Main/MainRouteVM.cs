@@ -104,7 +104,7 @@ public class MainRouteVM : ViewModelBase
 		{
 			if (_isMiniScannerActive != value)
 			{
-				Diag.Write("Route", $"IsMiniScannerActive {_isMiniScannerActive} -> {value}");
+				Diag.Write("Route", $"RouteVM#{Diag.Id(this):X} IsMiniScannerActive {_isMiniScannerActive} -> {value}");
 			}
 			SetProperty(ref _isMiniScannerActive, value, "IsMiniScannerActive");
 		}
@@ -399,7 +399,7 @@ public class MainRouteVM : ViewModelBase
 
 	public void SetPageActive(bool active)
 	{
-		Diag.Write("Route", $"SetPageActive({active}) scannerActive={IsMiniScannerActive} routeSelected={IsRouteSelected()} busy={IsBusy}");
+		Diag.Write("Route", $"RouteVM#{Diag.Id(this):X} SetPageActive({active}) scannerActive={IsMiniScannerActive} routeSelected={IsRouteSelected()} busy={IsBusy}");
 		_isPageActive = active;
 		if (!active)
 		{
@@ -427,7 +427,7 @@ public class MainRouteVM : ViewModelBase
 		{
 			if (Diag.Enabled)
 			{
-				Diag.Write("Route", "StopMiniScanner via " + Callers());
+				Diag.Write("Route", $"RouteVM#{Diag.Id(this):X} StopMiniScanner via {Callers()}");
 			}
 			IsMiniScannerActive = false;
 		}
@@ -471,6 +471,7 @@ public class MainRouteVM : ViewModelBase
 
 	public void RequestDisposeMiniScanner()
 	{
+		Diag.Write("Route", $"RouteVM#{Diag.Id(this):X} RequestDisposeMiniScanner");
 		ClearMiniScannerNotice();
 		MiniScannerDisposeRequested?.Invoke();
 	}
@@ -520,15 +521,17 @@ public class MainRouteVM : ViewModelBase
 	{
 		if (Diag.Enabled)
 		{
-			Diag.Write("Route", $"StartMiniScanner: android={_device.IsAndroidPlatform} pageActive={_isPageActive} routeSelected={IsRouteSelected()} busy={IsBusy} active={IsMiniScannerActive} starting={_isStartingMiniScanner} permGranted={_cameraPermissionGranted} via {Callers()}");
+			Diag.Write("Route", $"RouteVM#{Diag.Id(this):X} StartMiniScanner: android={_device.IsAndroidPlatform} pageActive={_isPageActive} routeSelected={IsRouteSelected()} busy={IsBusy} active={IsMiniScannerActive} starting={_isStartingMiniScanner} permGranted={_cameraPermissionGranted} via {Callers()}");
 		}
 		if (!_device.IsAndroidPlatform || !_isPageActive || IsRouteSelected() || IsBusy)
 		{
+			Diag.Write("Route", $"RouteVM#{Diag.Id(this):X} StartMiniScanner: guard failed -> StopMiniScanner");
 			StopMiniScanner();
 			return;
 		}
 		if (IsMiniScannerActive || _isStartingMiniScanner)
 		{
+			Diag.Write("Route", $"RouteVM#{Diag.Id(this):X} StartMiniScanner: early return (already active={IsMiniScannerActive} starting={_isStartingMiniScanner})");
 			return;
 		}
 		_isStartingMiniScanner = true;
@@ -547,18 +550,19 @@ public class MainRouteVM : ViewModelBase
 			}
 			if (status == PermissionStatus.Granted && _isPageActive && !IsRouteSelected() && !IsBusy)
 			{
-				Diag.Write("Route", "StartMiniScanner: setting IsMiniScannerActive=true");
+				Diag.Write("Route", $"RouteVM#{Diag.Id(this):X} StartMiniScanner: setting IsMiniScannerActive=true");
 				IsMiniScannerActive = true;
 			}
 			else
 			{
-				Diag.Write("Route", $"StartMiniScanner REJECTED: permission={status} pageActive={_isPageActive} routeSelected={IsRouteSelected()} busy={IsBusy}");
+				Diag.Write("Route", $"RouteVM#{Diag.Id(this):X} StartMiniScanner REJECTED: permission={status} pageActive={_isPageActive} routeSelected={IsRouteSelected()} busy={IsBusy}");
 				StopMiniScanner();
 			}
 		}
 		catch (Exception exception)
 		{
 			Log.Error(exception, "Failed to start mini QR scanner");
+			Diag.WriteNativeEx("Route", "StartMiniScanner exception", exception);
 			StopMiniScanner();
 		}
 		finally

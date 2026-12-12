@@ -83,7 +83,10 @@ public class SettingsVM : ViewModelBase, IInitializeAsync, IDestructible
 		}
 		set
 		{
-			SetProperty(ref _isSbpAutoReplenishmentEnabled, value, "IsSbpAutoReplenishmentEnabled");
+			if (SetProperty(ref _isSbpAutoReplenishmentEnabled, value, "IsSbpAutoReplenishmentEnabled"))
+			{
+				Diag.Write("SettingsVM", $"IsSbpAutoReplenishmentEnabled={value} suspend={_suspendSetters}");
+			}
 		}
 	}
 
@@ -97,6 +100,7 @@ public class SettingsVM : ViewModelBase, IInitializeAsync, IDestructible
 		{
 			if (SetProperty(ref _isSbpPassMultipleMode, value, "IsSbpPassMultipleMode"))
 			{
+				Diag.Write("SettingsVM", $"IsSbpPassMultipleMode={value} suspend={_suspendSetters}");
 				RaisePropertyChanged("IsSbpThresholdMode");
 			}
 		}
@@ -237,7 +241,10 @@ public class SettingsVM : ViewModelBase, IInitializeAsync, IDestructible
 		{
 			if (!_suspendSetters)
 			{
-				SetProperty(ref _isAutoReplenishmentEnabled, value, "IsAutoReplenishmentEnabled");
+				if (SetProperty(ref _isAutoReplenishmentEnabled, value, "IsAutoReplenishmentEnabled"))
+				{
+					Diag.Write("SettingsVM", $"IsAutoReplenishmentEnabled={value}");
+				}
 			}
 		}
 	}
@@ -272,6 +279,7 @@ public class SettingsVM : ViewModelBase, IInitializeAsync, IDestructible
 		_keyboard = keyboard;
 		_app = app;
 		_subscriptions = SubscriptionList.New(Events.SubscribeUI<ActiveSbpSubscriptionsUpdated>(OnActiveSbpSubscriptionsUpdated));
+		Diag.Write("SettingsVM", $"ctor SettingsVM#{Diag.Id(this):X}");
 	}
 
 	public async Task InitializeAsync(INavigationParameters parameters)
@@ -279,6 +287,7 @@ public class SettingsVM : ViewModelBase, IInitializeAsync, IDestructible
 		_ = 3;
 		try
 		{
+			Diag.Write("SettingsVM", $"InitializeAsync start SettingsVM#{Diag.Id(this):X}");
 			await InitRegions();
 			await InitBanks();
 			await InitAutoReplenishmentFlag();
@@ -286,6 +295,7 @@ public class SettingsVM : ViewModelBase, IInitializeAsync, IDestructible
 			await InitAutoUseOptions();
 			await InitAutoBuyOptions();
 			await InitSbpAutoReplenishment();
+			Diag.Write("SettingsVM", $"InitializeAsync done SettingsVM#{Diag.Id(this):X}");
 		}
 		catch (Exception exception)
 		{
@@ -472,6 +482,7 @@ public class SettingsVM : ViewModelBase, IInitializeAsync, IDestructible
 
 	public void Destroy()
 	{
+		Diag.Write("SettingsVM", $"Destroy SettingsVM#{Diag.Id(this):X}");
 		_subscriptions.RemoveAll();
 	}
 
@@ -545,6 +556,7 @@ public class SettingsVM : ViewModelBase, IInitializeAsync, IDestructible
 		{
 			try
 			{
+				Diag.Write("SettingsVM", $"OnSave start sbpEnabled={IsSbpAutoReplenishmentEnabled} multMode={IsSbpPassMultipleMode} thr={SbpAutoThresholdText} amt={SbpAutoAmountText} mult={SbpPassMultiplierText}");
 				await ShowBusy("Сохранение настроек...");
 				_keyboard.HideKeyboard();
 				_pendingSaveWarning = null;
@@ -556,12 +568,15 @@ public class SettingsVM : ViewModelBase, IInitializeAsync, IDestructible
 					_pendingSaveWarning = null;
 					await ShowInfo(warning);
 				}
-				await Navigation.GoBackAsync();
+				Diag.Write("SettingsVM", "OnSave calling GoBackAsync nav=" + Diag.NavStack());
+				INavigationResult navRes = await Navigation.GoBackAsync();
+				Diag.Write("SettingsVM", $"OnSave GoBackAsync done success={navRes?.Success} ex={navRes?.Exception?.Message} nav={Diag.NavStack()}");
 			}
 			catch (Exception ex)
 			{
 				string msg = ((ex is SaveException) ? ex.Message : "Ошибка сохранения настроек");
 				Log.Error(ex, msg);
+				Diag.WriteNativeEx("SettingsVM", "OnSave error", ex);
 				await HideBusy();
 				await ShowError(msg);
 			}

@@ -136,11 +136,12 @@ public class MainVM : ViewModelBase, INavigatedAware, IDestructible, IInitialize
 		_mainVmOnNavigatedTo = new MainVMOnNavigatedTo(RouteVM, UpdateAll);
 		_subscriptions = SubscriptionList.New(Events.SubscribeUI<BalanceUpdatedEvent>(OnBalanceUpdated), Events.SubscribeUI<TicketConfirmedEvent>(OnTicketConfirmed), Events.SubscribeUI<TicketCancelledEvent>(OnTicketCancelled), Events.SubscribeUI<ActivePassesUpdated>(OnActivePassesUpdated), Events.SubscribeUI<ActiveSbpSubscriptionsUpdated>(OnActiveSbpSubscriptionsUpdated), Events.SubscribeUI<SavedRegionIdUpdated>(OnSavedRegionIdUpdated), Events.SubscribeUI<AppSleptEvent>(OnAppSlept), Events.SubscribeUI<AppResumedEvent>(OnAppResumed));
 		_keyboard.HideKeyboard();
+		Diag.Write("Main", $"ctor MainVM#{Diag.Id(this):X} RouteVM#{Diag.Id(RouteVM):X}");
 	}
 
 	public void Destroy()
 	{
-		Diag.Write("Main", "Destroy");
+		Diag.Write("Main", $"Destroy MainVM#{Diag.Id(this):X} nav={Diag.NavStack()}");
 		RouteVM.SetPageActive(false);
 		RouteVM.RequestDisposeMiniScanner();
 		_subscriptions.RemoveAll();
@@ -148,7 +149,7 @@ public class MainVM : ViewModelBase, INavigatedAware, IDestructible, IInitialize
 
 	public void OnNavigatedFrom(INavigationParameters parameters)
 	{
-		Diag.Write("Main", "OnNavigatedFrom");
+		Diag.Write("Main", $"OnNavigatedFrom MainVM#{Diag.Id(this):X} mode={parameters?.GetNavigationMode()} keys=[{string.Join(",", parameters?.Keys ?? System.Array.Empty<string>())}] nav={Diag.NavStack()}");
 		_isNavigatedFrom = true;
 		RouteVM.SetPageActive(false);
 	}
@@ -157,7 +158,7 @@ public class MainVM : ViewModelBase, INavigatedAware, IDestructible, IInitialize
 	{
 		try
 		{
-			Diag.Write("Main", $"OnNavigatedTo routeVisible={RouteVM.IsRouteVisible} shouldChooseRegion={_shouldChooseRegion} busy={IsBusy}");
+			Diag.Write("Main", $"OnNavigatedTo MainVM#{Diag.Id(this):X} mode={parameters?.GetNavigationMode()} keys=[{string.Join(",", parameters?.Keys ?? System.Array.Empty<string>())}] routeVisible={RouteVM.IsRouteVisible} shouldChooseRegion={_shouldChooseRegion} busy={IsBusy} nav={Diag.NavStack()}");
 			_isNavigatedFrom = false;
 			if (!RouteVM.IsRouteVisible && !_shouldChooseRegion)
 			{
@@ -223,7 +224,7 @@ public class MainVM : ViewModelBase, INavigatedAware, IDestructible, IInitialize
 
 	private void OnAppSlept(AppSleptEvent ev)
 	{
-		Diag.Write("Main", "AppSlept");
+		Diag.Write("Main", $"AppSlept MainVM#{Diag.Id(this):X} nav={Diag.NavStack()}");
 		RouteVM.StopMiniScanner();
 	}
 
@@ -258,7 +259,7 @@ public class MainVM : ViewModelBase, INavigatedAware, IDestructible, IInitialize
 	{
 		try
 		{
-			Diag.Write("Main", $"AppResumed navigatedFrom={_isNavigatedFrom} shouldChooseRegion={_shouldChooseRegion} routeVisible={RouteVM.IsRouteVisible} busy={IsBusy}");
+			Diag.Write("Main", $"AppResumed MainVM#{Diag.Id(this):X} navigatedFrom={_isNavigatedFrom} shouldChooseRegion={_shouldChooseRegion} routeVisible={RouteVM.IsRouteVisible} busy={IsBusy} nav={Diag.NavStack()}");
 			if (!_isNavigatedFrom && !_shouldChooseRegion)
 			{
 				if (_autoBuyFlow.HasPendingReplenishment && !IsBusy)
@@ -490,7 +491,7 @@ public class MainVM : ViewModelBase, INavigatedAware, IDestructible, IInitialize
 	{
 		try
 		{
-			Diag.Write("Main", $"OnAppearing navigatedFrom={_isNavigatedFrom} routeVisible={RouteVM.IsRouteVisible} busy={IsBusy}");
+			Diag.Write("Main", $"OnAppearing MainVM#{Diag.Id(this):X} navigatedFrom={_isNavigatedFrom} routeVisible={RouteVM.IsRouteVisible} busy={IsBusy} nav={Diag.NavStack()}");
 			_keyboard.HideKeyboard();
 			await OnAppearingAsync();
 		}
@@ -517,7 +518,7 @@ public class MainVM : ViewModelBase, INavigatedAware, IDestructible, IInitialize
 
 	public void OnDisappearing()
 	{
-		Diag.Write("Main", "OnDisappearing");
+		Diag.Write("Main", $"OnDisappearing MainVM#{Diag.Id(this):X} nav={Diag.NavStack()}");
 		RouteVM.SetPageActive(false);
 	}
 

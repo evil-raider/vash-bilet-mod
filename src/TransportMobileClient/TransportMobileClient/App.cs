@@ -54,6 +54,7 @@ public class App : PrismApplication, IApp
 		PageAppearing += (object _, Page page) =>
 		{
 			Log.Debug("Page -> " + page.GetType().Name);
+			Diag.Write("App", $"PageAppearing -> {Diag.ObjTag(page)} nav={Diag.NavStack()}");
 		};
 	}
 
@@ -81,6 +82,7 @@ public class App : PrismApplication, IApp
 
 	protected override void OnStart()
 	{
+		Diag.Write("App", "OnStart");
 		if (DesignMode.IsDesignModeEnabled)
 		{
 			return;
@@ -114,6 +116,7 @@ public class App : PrismApplication, IApp
 	protected override void OnResume()
 	{
 		Log.Trace("OnResume()");
+		Diag.Write("App", "OnResume nav=" + Diag.NavStack());
 		base.OnResume();
 		Container.Resolve<IBackgroundTaskManagerActor>().Resume();
 		try
@@ -129,6 +132,7 @@ public class App : PrismApplication, IApp
 	protected override void OnSleep()
 	{
 		Log.Trace("OnSleep()");
+		Diag.Write("App", "OnSleep nav=" + Diag.NavStack());
 		base.OnSleep();
 		_httpAdminService?.StopSafe();
 		Container.Resolve<IBackgroundTaskManagerActor>().Pause();

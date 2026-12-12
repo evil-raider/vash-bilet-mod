@@ -19,6 +19,19 @@ public class SettingsPage : BaseContentPage
 	public SettingsPage()
 	{
 		InitializeComponent();
+		TransportMobileClient.Utils.Diag.Write("SettingsPage", $"ctor SettingsPage#{TransportMobileClient.Utils.Diag.Id(this):X}");
+	}
+
+	protected override void OnAppearing()
+	{
+		base.OnAppearing();
+		TransportMobileClient.Utils.Diag.Write("SettingsPage", $"OnAppearing SettingsPage#{TransportMobileClient.Utils.Diag.Id(this):X} nav={TransportMobileClient.Utils.Diag.NavStack()}");
+	}
+
+	protected override void OnDisappearing()
+	{
+		base.OnDisappearing();
+		TransportMobileClient.Utils.Diag.Write("SettingsPage", $"OnDisappearing SettingsPage#{TransportMobileClient.Utils.Diag.Id(this):X} nav={TransportMobileClient.Utils.Diag.NavStack()}");
 	}
 
 	[GeneratedCode("Xamarin.Forms.Build.Tasks.XamlG", "2.0.0.0")]

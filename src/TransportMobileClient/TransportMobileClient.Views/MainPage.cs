@@ -32,11 +32,38 @@ public class MainPage : BaseContentPage
 	public MainPage()
 	{
 		InitializeComponent();
+		TransportMobileClient.Utils.Diag.Write("MainPage", $"ctor MainPage#{TransportMobileClient.Utils.Diag.Id(this):X}");
+		if (_miniScannerHost != null)
+		{
+			_miniScannerHost.SizeChanged += (_, __) =>
+			{
+				TransportMobileClient.Utils.Diag.Write("MainPage", $"host.SizeChanged MainPage#{TransportMobileClient.Utils.Diag.Id(this):X} host={_miniScannerHost.Width:F0}x{_miniScannerHost.Height:F0} vis={_miniScannerHost.IsVisible}");
+			};
+		}
+	}
+
+	protected override void OnAppearing()
+	{
+		base.OnAppearing();
+		TransportMobileClient.Utils.Diag.Write("MainPage", $"OnAppearing MainPage#{TransportMobileClient.Utils.Diag.Id(this):X} page={Width:F0}x{Height:F0} nav={TransportMobileClient.Utils.Diag.NavStack()}");
+	}
+
+	protected override void OnDisappearing()
+	{
+		base.OnDisappearing();
+		TransportMobileClient.Utils.Diag.Write("MainPage", $"OnDisappearing MainPage#{TransportMobileClient.Utils.Diag.Id(this):X} nav={TransportMobileClient.Utils.Diag.NavStack()}");
+	}
+
+	protected override void OnSizeAllocated(double width, double height)
+	{
+		base.OnSizeAllocated(width, height);
+		TransportMobileClient.Utils.Diag.Write("MainPage", $"OnSizeAllocated MainPage#{TransportMobileClient.Utils.Diag.Id(this):X} sz={width:F0}x{height:F0} host={_miniScannerHost?.Width:F0}x{_miniScannerHost?.Height:F0}");
 	}
 
 	protected override void OnBindingContextChanged()
 	{
 		base.OnBindingContextChanged();
+		TransportMobileClient.Utils.Diag.Write("MainPage", $"OnBindingContextChanged MainPage#{TransportMobileClient.Utils.Diag.Id(this):X} bc={TransportMobileClient.Utils.Diag.ObjTag(BindingContext)} oldRoute={TransportMobileClient.Utils.Diag.ObjTag(_observedRouteVm)}");
 		if (_observedRouteVm != null)
 		{
 			_observedRouteVm.PropertyChanged -= OnRouteVmPropertyChanged;
@@ -66,7 +93,7 @@ public class MainPage : BaseContentPage
 
 	private void OnMiniScannerDisposeRequested()
 	{
-		TransportMobileClient.Utils.Diag.Write("MainPage", "MiniScannerDisposeRequested");
+		TransportMobileClient.Utils.Diag.Write("MainPage", $"MiniScannerDisposeRequested MainPage#{TransportMobileClient.Utils.Diag.Id(this):X}");
 		Device.BeginInvokeOnMainThread(() =>
 		{
 			if (_miniScannerHost != null)
@@ -104,7 +131,8 @@ public class MainPage : BaseContentPage
 		try
 		{
 			QrCodePreview p = _miniScannerHost?.Content as QrCodePreview;
-			TransportMobileClient.Utils.Diag.Write("MainPage", $"snapshot[{when}] page={Width:F0}x{Height:F0} host={_miniScannerHost?.Width:F0}x{_miniScannerHost?.Height:F0} hostVis={_miniScannerHost?.IsVisible} frameVis={_miniScannerFrame?.IsVisible} overlayVis={_qrFrameOverlay?.IsVisible} placeholderVis={_placeholderQrImage?.IsVisible} preview={(p == null ? "null" : $"{p.Width:F0}x{p.Height:F0} vis={p.IsVisible} bottomText={p.BottomText}")} voActive={_observedRouteVm?.IsMiniScannerActive}");
+			string nat = p == null ? "null" : TransportMobileClient.Utils.Diag.InspectNativePreview(p);
+			TransportMobileClient.Utils.Diag.Write("MainPage", $"snapshot[{when}] MainPage#{TransportMobileClient.Utils.Diag.Id(this):X} page={Width:F0}x{Height:F0} host={_miniScannerHost?.Width:F0}x{_miniScannerHost?.Height:F0} hostVis={_miniScannerHost?.IsVisible} frameVis={_miniScannerFrame?.IsVisible} overlayVis={_qrFrameOverlay?.IsVisible} placeholderVis={_placeholderQrImage?.IsVisible} preview={(p == null ? "null" : $"{TransportMobileClient.Utils.Diag.ObjTag(p)} {p.Width:F0}x{p.Height:F0} vis={p.IsVisible} bottomText={p.BottomText}")} voActive={_observedRouteVm?.IsMiniScannerActive} nav={TransportMobileClient.Utils.Diag.NavStack()} {nat}");
 		}
 		catch (Exception ex)
 		{
@@ -118,7 +146,7 @@ public class MainPage : BaseContentPage
 		{
 			return;
 		}
-		foreach (int delay in new int[4] { 0, 400, 1500, 4000 })
+		foreach (int delay in new int[5] { 0, 150, 500, 1500, 4000 })
 		{
 			int d = delay;
 			Device.StartTimer(TimeSpan.FromMilliseconds(Math.Max(d, 1)), () =>
@@ -131,7 +159,7 @@ public class MainPage : BaseContentPage
 
 	private void SetMiniScannerActive(bool active)
 	{
-		TransportMobileClient.Utils.Diag.Write("MainPage", $"SetMiniScannerActive({active}) content={_miniScannerHost?.Content?.GetType().Name ?? "null"}");
+		TransportMobileClient.Utils.Diag.Write("MainPage", $"SetMiniScannerActive({active}) MainPage#{TransportMobileClient.Utils.Diag.Id(this):X} content={TransportMobileClient.Utils.Diag.ObjTag(_miniScannerHost?.Content)} nav={TransportMobileClient.Utils.Diag.NavStack()}");
 		ScheduleDiagSnapshots(active ? "active" : "inactive");
 		if (_miniScannerHost == null)
 		{
@@ -160,6 +188,20 @@ public class MainPage : BaseContentPage
 					BottomText = "",
 					HorizontalOptions = LayoutOptions.Fill,
 					VerticalOptions = LayoutOptions.Fill
+				};
+				preview.SizeChanged += (s, _) =>
+				{
+					if (s is QrCodePreview qp)
+					{
+						TransportMobileClient.Utils.Diag.Write("MainPage", $"preview.SizeChanged {TransportMobileClient.Utils.Diag.ObjTag(qp)} sz={qp.Width:F0}x{qp.Height:F0} vis={qp.IsVisible}");
+					}
+				};
+				preview.PropertyChanged += (s, pe) =>
+				{
+					if (s is QrCodePreview qp && (pe.PropertyName == "BottomText" || pe.PropertyName == "TopText" || pe.PropertyName == "IsVisible" || pe.PropertyName == "Renderer"))
+					{
+						TransportMobileClient.Utils.Diag.Write("MainPage", $"preview.Prop {TransportMobileClient.Utils.Diag.ObjTag(qp)} {pe.PropertyName} vis={qp.IsVisible} bottom={qp.BottomText}");
+					}
 				};
 				preview.SetBinding(QrCodePreview.QrCodeScannedCommandProperty, new Binding("RouteVM.MiniQrCodeScannedCmd"));
 				_miniScannerHost.Content = preview;
