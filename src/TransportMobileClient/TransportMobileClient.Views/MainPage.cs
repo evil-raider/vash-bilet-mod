@@ -29,6 +29,8 @@ public class MainPage : BaseContentPage
 
 	private MainRouteVM _observedRouteVm;
 
+	private int _miniRevealSeq;
+
 	public MainPage()
 	{
 		InitializeComponent();
@@ -96,6 +98,7 @@ public class MainPage : BaseContentPage
 		TransportMobileClient.Utils.Diag.Write("MainPage", $"MiniScannerDisposeRequested MainPage#{TransportMobileClient.Utils.Diag.Id(this):X}");
 		Device.BeginInvokeOnMainThread(() =>
 		{
+			_miniRevealSeq++;
 			if (_miniScannerHost != null)
 			{
 				_miniScannerHost.Content = null;
@@ -103,6 +106,7 @@ public class MainPage : BaseContentPage
 			}
 			if (_miniScannerFrame != null)
 			{
+				_miniScannerFrame.Opacity = 0;
 				_miniScannerFrame.IsVisible = false;
 			}
 			if (_qrFrameOverlay != null)
@@ -165,22 +169,25 @@ public class MainPage : BaseContentPage
 		{
 			return;
 		}
+		int seq = ++_miniRevealSeq;
 		if (active)
 		{
+			bool isFirstCreate = _miniScannerHost.Content == null;
 			_miniScannerHost.IsVisible = true;
 			if (_miniScannerFrame != null)
 			{
+				_miniScannerFrame.Opacity = 0;
 				_miniScannerFrame.IsVisible = true;
 			}
 			if (_qrFrameOverlay != null)
 			{
-				_qrFrameOverlay.IsVisible = true;
+				_qrFrameOverlay.IsVisible = false;
 			}
 			if (_placeholderQrImage != null)
 			{
-				_placeholderQrImage.IsVisible = false;
+				_placeholderQrImage.IsVisible = true;
 			}
-			if (_miniScannerHost.Content == null)
+			if (isFirstCreate)
 			{
 				QrCodePreview preview = new QrCodePreview
 				{
@@ -210,12 +217,46 @@ public class MainPage : BaseContentPage
 			{
 				existing.BottomText = "__MINI_RESUME__";
 			}
+
+			int revealDelayMs = isFirstCreate ? 450 : 250;
+			Device.StartTimer(TimeSpan.FromMilliseconds(revealDelayMs), () =>
+			{
+				if (_miniRevealSeq == seq && _observedRouteVm != null && _observedRouteVm.IsMiniScannerActive && _miniScannerHost?.Content != null)
+				{
+					if (_miniScannerFrame != null)
+					{
+						_miniScannerFrame.Opacity = 1;
+					}
+					if (_qrFrameOverlay != null)
+					{
+						_qrFrameOverlay.IsVisible = true;
+					}
+					if (_placeholderQrImage != null)
+					{
+						_placeholderQrImage.IsVisible = false;
+					}
+				}
+				return false;
+			});
 		}
 		else
 		{
-			// Keep the native camera view alive (paused) to avoid black/white flashes on resume
+			// Keep the native camera view alive (paused) to avoid black/white flashes on resume,
+			// but hide the black frame via Opacity=0 and show placeholder so no black box flashes during transitions.
 			if (_miniScannerHost.Content is QrCodePreview existing)
 			{
+				if (_miniScannerFrame != null)
+				{
+					_miniScannerFrame.Opacity = 0;
+				}
+				if (_qrFrameOverlay != null)
+				{
+					_qrFrameOverlay.IsVisible = false;
+				}
+				if (_placeholderQrImage != null)
+				{
+					_placeholderQrImage.IsVisible = true;
+				}
 				existing.BottomText = "__MINI_PAUSE__";
 			}
 			else
@@ -223,6 +264,7 @@ public class MainPage : BaseContentPage
 				_miniScannerHost.IsVisible = false;
 				if (_miniScannerFrame != null)
 				{
+					_miniScannerFrame.Opacity = 0;
 					_miniScannerFrame.IsVisible = false;
 				}
 				if (_qrFrameOverlay != null)
