@@ -262,7 +262,12 @@ public static class Diag
 				return "MainPage=null";
 			}
 			List<string> parts = new List<string>();
-			if (main is MasterDetailPage mdp)
+			if (main is FlyoutPage fp)
+			{
+				parts.Add($"Flyout(presented={fp.IsPresented})");
+				parts.Add(FormatNavContainer(fp.Detail));
+			}
+			else if (main is MasterDetailPage mdp)
 			{
 				parts.Add($"MDP(presented={mdp.IsPresented})");
 				parts.Add(FormatNavContainer(mdp.Detail));
@@ -276,6 +281,49 @@ public static class Diag
 		catch (Exception ex)
 		{
 			return "navErr:" + ex.Message;
+		}
+	}
+
+	public static bool IsMainPageCurrent()
+	{
+		try
+		{
+			Page main = Application.Current?.MainPage;
+			if (main == null)
+			{
+				return false;
+			}
+			if (main.Navigation?.ModalStack?.Count > 0)
+			{
+				return false;
+			}
+			if (main is FlyoutPage fp)
+			{
+				main = fp.Detail;
+			}
+			else if (main is MasterDetailPage mdp)
+			{
+				main = mdp.Detail;
+			}
+			if (main is NavigationPage np)
+			{
+				if (np.Navigation?.ModalStack?.Count > 0)
+				{
+					return false;
+				}
+				var stack = np.Navigation?.NavigationStack;
+				Page top = (stack != null && stack.Count > 0) ? stack[stack.Count - 1] : np.CurrentPage;
+				return top != null && top.GetType().Name == "MainPage";
+			}
+			if (main?.Navigation?.ModalStack?.Count > 0)
+			{
+				return false;
+			}
+			return main != null && main.GetType().Name == "MainPage";
+		}
+		catch
+		{
+			return true;
 		}
 	}
 

@@ -158,15 +158,19 @@ public class MainVM : ViewModelBase, INavigatedAware, IDestructible, IInitialize
 	{
 		try
 		{
-			Diag.Write("Main", $"OnNavigatedTo MainVM#{Diag.Id(this):X} mode={parameters?.GetNavigationMode()} keys=[{string.Join(",", parameters?.Keys ?? System.Array.Empty<string>())}] routeVisible={RouteVM.IsRouteVisible} shouldChooseRegion={_shouldChooseRegion} busy={IsBusy} nav={Diag.NavStack()}");
-			_isNavigatedFrom = false;
-			if (!RouteVM.IsRouteVisible && !_shouldChooseRegion)
+			bool isMainCurrent = Diag.IsMainPageCurrent();
+			Diag.Write("Main", $"OnNavigatedTo MainVM#{Diag.Id(this):X} mode={parameters?.GetNavigationMode()} mainCurrent={isMainCurrent} keys=[{string.Join(",", parameters?.Keys ?? System.Array.Empty<string>())}] routeVisible={RouteVM.IsRouteVisible} shouldChooseRegion={_shouldChooseRegion} busy={IsBusy} nav={Diag.NavStack()}");
+			if (isMainCurrent)
 			{
-				RouteVM.SetPageActive(true);
-				await RouteVM.StartMiniScannerIfReadyAsync();
+				_isNavigatedFrom = false;
+				if (!RouteVM.IsRouteVisible && !_shouldChooseRegion)
+				{
+					RouteVM.SetPageActive(true);
+					await RouteVM.StartMiniScannerIfReadyAsync();
+				}
 			}
 			await _mainVmOnNavigatedTo.Invoke(parameters);
-			if (!_isNavigatedFrom && !_shouldChooseRegion)
+			if (isMainCurrent && !_isNavigatedFrom && !_shouldChooseRegion)
 			{
 				if (await TryResumePendingAutoBuyAsync())
 				{
@@ -509,7 +513,7 @@ public class MainVM : ViewModelBase, INavigatedAware, IDestructible, IInitialize
 			string phoneNumber = await _userData.GetVerifiedPhoneNumber();
 			await _registrationInteractor.TryChooseRegion(phoneNumber);
 		}
-		if (!_isNavigatedFrom && !RouteVM.IsRouteVisible)
+		if (!_isNavigatedFrom && !RouteVM.IsRouteVisible && Diag.IsMainPageCurrent())
 		{
 			RouteVM.SetPageActive(true);
 			await RouteVM.StartMiniScannerIfReadyAsync();
