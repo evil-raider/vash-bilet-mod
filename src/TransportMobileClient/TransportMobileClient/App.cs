@@ -80,9 +80,12 @@ public class App : PrismApplication, IApp
 	{
 	}
 
+	private static object _warmupFuture;
+
 	protected override void OnStart()
 	{
 		Diag.Write("App", "OnStart");
+		TryWarmupCamera();
 		if (DesignMode.IsDesignModeEnabled)
 		{
 			return;
@@ -257,6 +260,70 @@ public class App : PrismApplication, IApp
 	public bool IsDialogShown()
 	{
 		return Container.Resolve<IAppDialogService>().IsDialogShown;
+	}
+
+	private static void TryWarmupCamera()
+	{
+		try
+		{
+			if (Device.RuntimePlatform != Device.Android)
+				return;
+			Diag.WarmupStart();
+			Type appType = Type.GetType("Android.App.Application, Mono.Android");
+			Type pcpType = Type.GetType("AndroidX.Camera.Lifecycle.ProcessCameraProvider, Xamarin.AndroidX.Camera.Lifecycle");
+			Type runnableType = Type.GetType("Java.Lang.Runnable, Mono.Android");
+			Type ctxCompatType = Type.GetType("AndroidX.Core.Content.ContextCompat, Xamarin.AndroidX.Core");
+			object ctx = appType?.GetProperty("Context", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
+			MethodInfo getInst = pcpType?.GetMethod("GetInstance", BindingFlags.Public | BindingFlags.Static);
+			if (ctx == null || getInst == null)
+			{
+				Diag.WarmupEnd(false, false, "reflection missing: ctx=" + (ctx != null) + " getInst=" + (getInst != null));
+				return;
+			}
+			object future = getInst.Invoke(null, new[] { ctx });
+			_warmupFuture = future;
+			if (future != null && runnableType != null && ctxCompatType != null)
+			{
+				MethodInfo addListener = getInst.ReturnType.GetMethod("AddListener");
+				MethodInfo getExec = ctxCompatType.GetMethod("GetMainExecutor", BindingFlags.Public | BindingFlags.Static);
+				object exec = getExec?.Invoke(null, new[] { ctx });
+				if (addListener != null && exec != null)
+				{
+					object runnable = Activator.CreateInstance(runnableType, new Action(OnWarmupCameraReady));
+					addListener.Invoke(future, new[] { runnable, exec });
+				}
+			}
+		}
+		catch (Exception ex)
+		{
+			Diag.WriteNativeException("Warmup", "TryWarmupCamera failed", ex);
+		}
+	}
+
+	private static void OnWarmupCameraReady()
+	{
+		try
+		{
+			object future = _warmupFuture;
+			if (future == null)
+				return;
+			Type iFutureType = Type.GetType("Java.Util.Concurrent.IFuture, Mono.Android");
+			object prov = iFutureType?.GetMethod("Get", Type.EmptyTypes)?.Invoke(future, null);
+			if (prov == null)
+				return;
+			Type pcpType = Type.GetType("AndroidX.Camera.Lifecycle.ProcessCameraProvider, Xamarin.AndroidX.Camera.Lifecycle");
+			Type camSelType = Type.GetType("AndroidX.Camera.Core.CameraSelector, Xamarin.AndroidX.Camera.Core");
+			object backSel = camSelType?.GetProperty("DefaultBackCamera", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
+			object frontSel = camSelType?.GetProperty("DefaultFrontCamera", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
+			MethodInfo hasCam = camSelType != null ? pcpType?.GetMethod("HasCamera", new[] { camSelType }) : null;
+			bool hasBack = backSel != null && hasCam != null && (bool)hasCam.Invoke(prov, new[] { backSel });
+			bool hasFront = frontSel != null && hasCam != null && (bool)hasCam.Invoke(prov, new[] { frontSel });
+			Diag.WarmupEnd(hasBack, hasFront, null);
+		}
+		catch (Exception ex)
+		{
+			Diag.WarmupEnd(false, false, ex.ToString());
+		}
 	}
 
 	[GeneratedCode("Xamarin.Forms.Build.Tasks.XamlG", "2.0.0.0")]
