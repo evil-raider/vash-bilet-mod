@@ -27,6 +27,34 @@ class Program
 		}
 	}
 
+	static TypeReference MapCoreType(ModuleDefinition mod, TypeReference t)
+	{
+		return t.FullName switch
+		{
+			"System.Void" => mod.TypeSystem.Void,
+			"System.Object" => mod.TypeSystem.Object,
+			"System.Boolean" => mod.TypeSystem.Boolean,
+			"System.Int32" => mod.TypeSystem.Int32,
+			"System.Int64" => mod.TypeSystem.Int64,
+			"System.String" => mod.TypeSystem.String,
+			"System.IntPtr" => mod.TypeSystem.IntPtr,
+			_ => mod.ImportReference(t)
+		};
+	}
+
+	static MethodReference ImportCoreMethod(ModuleDefinition mod, MethodDefinition m)
+	{
+		var mr = new MethodReference(m.Name, MapCoreType(mod, m.ReturnType), mod.ImportReference(m.DeclaringType))
+		{
+			HasThis = m.HasThis,
+			ExplicitThis = m.ExplicitThis,
+			CallingConvention = m.CallingConvention
+		};
+		foreach (var p in m.Parameters)
+			mr.Parameters.Add(new ParameterDefinition(p.Name, p.Attributes, MapCoreType(mod, p.ParameterType)));
+		return mr;
+	}
+
 	static void Main(string[] args)
 	{
 		string dllsDir = Path.GetFullPath(args.Length > 0 ? args[0] : "work/dlls");
@@ -56,17 +84,17 @@ class Program
 
 		// Diag helpers from built TransportMobileClient.dll
 		var diagType = coreMod.Types.First(t => t.FullName == "TransportMobileClient.Utils.Diag");
-		var diagIsEnabledMethod = mod.ImportReference(diagType.Methods.First(m => m.Name == "IsEnabled"));
-		var diagWriteNativeMethod = mod.ImportReference(diagType.Methods.First(m => m.Name == "WriteNative"));
-		var diagWriteObjMethod = mod.ImportReference(diagType.Methods.First(m => m.Name == "WriteObj"));
-		var diagWriteNativeExMethod = mod.ImportReference(diagType.Methods.First(m => m.Name == "WriteNativeEx"));
-		var diagRegisterNativeViewMethod = mod.ImportReference(diagType.Methods.First(m => m.Name == "RegisterNativeView"));
-		var diagGetFormatterMethod = mod.ImportReference(diagType.Methods.First(m => m.Name == "get_NativePreviewFormatter"));
-		var diagSetFormatterMethod = mod.ImportReference(diagType.Methods.First(m => m.Name == "set_NativePreviewFormatter"));
-		var diagFormatNativePreviewStateMethod = mod.ImportReference(diagType.Methods.First(m => m.Name == "FormatNativePreviewState"));
-		var diagWarmupStartMethod = mod.ImportReference(diagType.Methods.First(m => m.Name == "WarmupStart"));
-		var diagWarmupEndMethod = mod.ImportReference(diagType.Methods.First(m => m.Name == "WarmupEnd"));
-		var diagObjTagMethod = mod.ImportReference(diagType.Methods.First(m => m.Name == "ObjTag"));
+		var diagIsEnabledMethod = ImportCoreMethod(mod, diagType.Methods.First(m => m.Name == "IsEnabled"));
+		var diagWriteNativeMethod = ImportCoreMethod(mod, diagType.Methods.First(m => m.Name == "WriteNative"));
+		var diagWriteObjMethod = ImportCoreMethod(mod, diagType.Methods.First(m => m.Name == "WriteObj"));
+		var diagWriteNativeExMethod = ImportCoreMethod(mod, diagType.Methods.First(m => m.Name == "WriteNativeEx"));
+		var diagRegisterNativeViewMethod = ImportCoreMethod(mod, diagType.Methods.First(m => m.Name == "RegisterNativeView"));
+		var diagGetFormatterMethod = ImportCoreMethod(mod, diagType.Methods.First(m => m.Name == "get_NativePreviewFormatter"));
+		var diagSetFormatterMethod = ImportCoreMethod(mod, diagType.Methods.First(m => m.Name == "set_NativePreviewFormatter"));
+		var diagFormatNativePreviewStateMethod = ImportCoreMethod(mod, diagType.Methods.First(m => m.Name == "FormatNativePreviewState"));
+		var diagWarmupStartMethod = ImportCoreMethod(mod, diagType.Methods.First(m => m.Name == "WarmupStart"));
+		var diagWarmupEndMethod = ImportCoreMethod(mod, diagType.Methods.First(m => m.Name == "WarmupEnd"));
+		var diagObjTagMethod = ImportCoreMethod(mod, diagType.Methods.First(m => m.Name == "ObjTag"));
 
 		// Resolve existing types/methods from existing references in module
 		var processCameraProviderType = mod.GetTypeReferences().First(t => t.FullName == "AndroidX.Camera.Lifecycle.ProcessCameraProvider").Resolve();
@@ -148,15 +176,8 @@ class Program
 		};
 		var eventHandlerTypeRef = eventHandlerClosedType;
 
-		var func2OpenType = mscorlibMod.Types.First(t => t.FullName == "System.Func`2");
-		var funcObjStrType = new GenericInstanceType(mod.ImportReference(func2OpenType));
-		funcObjStrType.GenericArguments.Add(objectTypeRef);
-		funcObjStrType.GenericArguments.Add(mod.TypeSystem.String);
-		var funcObjStrCtor = new MethodReference(".ctor", mod.TypeSystem.Void, funcObjStrType)
-		{
-			HasThis = true,
-			Parameters = { new ParameterDefinition(mod.TypeSystem.Object), new ParameterDefinition(mod.TypeSystem.IntPtr) }
-		};
+		var diagFmtDelegateType = diagType.NestedTypes.First(t => t.Name == "NativePreviewFormatterDelegate");
+		var diagFmtDelegateCtor = ImportCoreMethod(mod, diagFmtDelegateType.Methods.First(m => m.IsConstructor));
 
 		var actionType = mscorlibMod.Types.First(t => t.FullName == "System.Action");
 		var actionCtor = mod.ImportReference(actionType.Methods.First(m => m.IsConstructor && m.Parameters.Count == 2));
@@ -718,6 +739,7 @@ class Program
 			il.Append(il.Create(OpCodes.Ldstr, "CamNative"));
 			il.Append(il.Create(OpCodes.Ldstr, "PauseMini unbind error"));
 			il.Append(il.Create(OpCodes.Ldloc_0));
+			il.Append(il.Create(OpCodes.Callvirt, objectToStringMethod));
 			il.Append(il.Create(OpCodes.Call, diagWriteNativeExMethod));
 			il.Append(il.Create(OpCodes.Leave, afterTry));
 
@@ -1149,6 +1171,7 @@ class Program
 			// In catch block: Diag.WriteNativeEx + guard Toast with !_disposed and use Application.Context (ERR-3)
 			var catchStart = bindCam.Body.ExceptionHandlers[0].HandlerStart; // stloc.1
 			il.InsertAfter(catchStart, il.Create(OpCodes.Call, diagWriteNativeExMethod));
+			il.InsertAfter(catchStart, il.Create(OpCodes.Callvirt, objectToStringMethod));
 			il.InsertAfter(catchStart, il.Create(OpCodes.Ldloc_1));
 			il.InsertAfter(catchStart, il.Create(OpCodes.Ldstr, "BindCameraToLifecycle exception"));
 			il.InsertAfter(catchStart, il.Create(OpCodes.Ldstr, "CamNative"));
@@ -1586,8 +1609,8 @@ class Program
 			};
 
 			var xfQrTypeDef = coreMod.Types.First(t => t.FullName == "TransportMobileClient.Views.QrCodePreview");
-			var xfGetTopText = mod.ImportReference(xfQrTypeDef.Methods.First(m => m.Name == "get_TopText"));
-			var xfGetBottomText = mod.ImportReference(xfQrTypeDef.Methods.First(m => m.Name == "get_BottomText"));
+			var xfGetTopText = ImportCoreMethod(mod, xfQrTypeDef.Methods.First(m => m.Name == "get_TopText"));
+			var xfGetBottomText = ImportCoreMethod(mod, xfQrTypeDef.Methods.First(m => m.Name == "get_BottomText"));
 			var androidSetTopText = previewType.Methods.First(m => m.Name == "set_TopText");
 
 			// Add EnsureDiagHook() on QrCodePreviewRenderer
@@ -1599,7 +1622,7 @@ class Program
 				il.Append(il.Create(OpCodes.Brtrue, lRet));
 				il.Append(il.Create(OpCodes.Ldnull));
 				il.Append(il.Create(OpCodes.Ldftn, dumpObjectMethod));
-				il.Append(il.Create(OpCodes.Newobj, funcObjStrCtor));
+				il.Append(il.Create(OpCodes.Newobj, diagFmtDelegateCtor));
 				il.Append(il.Create(OpCodes.Call, diagSetFormatterMethod));
 				il.Append(lRet);
 			}
@@ -1769,6 +1792,7 @@ class Program
 				il.Append(il.Create(OpCodes.Ldc_I4_0));
 				il.Append(il.Create(OpCodes.Ldc_I4_0));
 				il.Append(il.Create(OpCodes.Ldloc, vEx));
+				il.Append(il.Create(OpCodes.Callvirt, objectToStringMethod));
 				il.Append(il.Create(OpCodes.Call, diagWarmupEndMethod));
 				il.Append(il.Create(OpCodes.Leave, lRet));
 
@@ -1824,6 +1848,7 @@ class Program
 				il.Append(il.Create(OpCodes.Ldstr, "Warmup"));
 				il.Append(il.Create(OpCodes.Ldstr, "WarmupCamera failed"));
 				il.Append(il.Create(OpCodes.Ldloc_2));
+				il.Append(il.Create(OpCodes.Callvirt, objectToStringMethod));
 				il.Append(il.Create(OpCodes.Call, diagWriteNativeExMethod));
 				il.Append(il.Create(OpCodes.Leave, lRet));
 
@@ -1840,20 +1865,153 @@ class Program
 			}
 			mainActivityType.Methods.Add(warmupCameraMethod);
 
-			// Inject right after Platform.Init(Activity, Bundle) in MainActivity.OnCreate
+			// Inject step diagnostics, WarmupCamera after CachedImageRenderer.InitImageViewHandler, and inner fatal logger in MainActivity.OnCreate
 			var mainOnCreate = mainActivityType.Methods.First(m => m.Name == "OnCreate");
 			WidenBranches(mainOnCreate.Body);
+			mainOnCreate.Body.InitLocals = true;
+			if (mainOnCreate.Body.MaxStackSize < 4)
+				mainOnCreate.Body.MaxStackSize = 4;
+
+			var ilMc = mainOnCreate.Body.GetILProcessor();
+
 			var platInitCall = mainOnCreate.Body.Instructions
 				.First(i => i.Operand is MethodReference mr && mr.Name == "Init" && mr.DeclaringType.FullName == "Xamarin.Essentials.Platform" && mr.Parameters.Count == 2);
-			var ilMc = mainOnCreate.Body.GetILProcessor();
-			ilMc.InsertAfter(platInitCall, ilMc.Create(OpCodes.Call, warmupCameraMethod));
 			ilMc.InsertAfter(platInitCall, ilMc.Create(OpCodes.Call, diagWriteObjMethod));
 			ilMc.InsertAfter(platInitCall, ilMc.Create(OpCodes.Ldarg_0));
 			ilMc.InsertAfter(platInitCall, ilMc.Create(OpCodes.Ldstr, "OnCreate:PlatformReady"));
 			ilMc.InsertAfter(platInitCall, ilMc.Create(OpCodes.Ldstr, "MainActivity"));
+
+			var zxingInitCall = mainOnCreate.Body.Instructions
+				.First(i => i.Operand is MethodReference mr && mr.Name == "Initialize" && mr.DeclaringType.FullName == "ZXing.Mobile.MobileBarcodeScanner");
+			ilMc.InsertAfter(zxingInitCall, ilMc.Create(OpCodes.Call, diagWriteNativeMethod));
+			ilMc.InsertAfter(zxingInitCall, ilMc.Create(OpCodes.Ldstr, "OnCreate:afterZxing"));
+			ilMc.InsertAfter(zxingInitCall, ilMc.Create(OpCodes.Ldstr, "MainActivity"));
+
+			var formsInitCall = mainOnCreate.Body.Instructions
+				.First(i => i.Operand is MethodReference mr && mr.Name == "Init" && mr.DeclaringType.FullName == "Xamarin.Forms.Forms");
+			ilMc.InsertAfter(formsInitCall, ilMc.Create(OpCodes.Call, diagWriteNativeMethod));
+			ilMc.InsertAfter(formsInitCall, ilMc.Create(OpCodes.Ldstr, "OnCreate:afterFormsInit"));
+			ilMc.InsertAfter(formsInitCall, ilMc.Create(OpCodes.Ldstr, "MainActivity"));
+
+			var cachedImgCall = mainOnCreate.Body.Instructions
+				.First(i => i.Operand is MethodReference mr && mr.Name == "InitImageViewHandler" && mr.DeclaringType.FullName == "FFImageLoading.Forms.Platform.CachedImageRenderer");
+			ilMc.InsertAfter(cachedImgCall, ilMc.Create(OpCodes.Call, diagWriteNativeMethod));
+			ilMc.InsertAfter(cachedImgCall, ilMc.Create(OpCodes.Ldstr, "OnCreate:afterWarmup"));
+			ilMc.InsertAfter(cachedImgCall, ilMc.Create(OpCodes.Ldstr, "MainActivity"));
+			ilMc.InsertAfter(cachedImgCall, ilMc.Create(OpCodes.Call, warmupCameraMethod));
+			ilMc.InsertAfter(cachedImgCall, ilMc.Create(OpCodes.Call, diagWriteNativeMethod));
+			ilMc.InsertAfter(cachedImgCall, ilMc.Create(OpCodes.Ldstr, "OnCreate:afterCachedImg"));
+			ilMc.InsertAfter(cachedImgCall, ilMc.Create(OpCodes.Ldstr, "MainActivity"));
+
+			var appStfld = mainOnCreate.Body.Instructions
+				.First(i => i.OpCode == OpCodes.Stfld && i.Operand is FieldReference fr && fr.Name == "_app");
+			ilMc.InsertAfter(appStfld, ilMc.Create(OpCodes.Call, diagWriteNativeMethod));
+			ilMc.InsertAfter(appStfld, ilMc.Create(OpCodes.Ldstr, "OnCreate:afterNewApp"));
+			ilMc.InsertAfter(appStfld, ilMc.Create(OpCodes.Ldstr, "MainActivity"));
+
+			// Inner try/catch so any exception inside OnCreate (Forms.Init, WarmupCamera, new App, LoadApplication) logs to _log before unwinding
+			var fMainLog = mainActivityType.Fields.First(f => f.Name == "_log");
+			var nlogAsm = resolver.Resolve(AssemblyNameReference.Parse("NLog"));
+			var nlogILoggerType = nlogAsm.MainModule.Types.First(t => t.FullName == "NLog.ILogger");
+			var iLoggerErrorStrMethod = ImportCoreMethod(mod, nlogILoggerType.Methods.First(m => m.Name == "Error" && m.Parameters.Count == 1 && m.Parameters[0].ParameterType.MetadataType == MetadataType.String));
+			var vFatalEx = new VariableDefinition(exceptionTypeRef);
+			mainOnCreate.Body.Variables.Add(vFatalEx);
+
+			var outerEh = mainOnCreate.Body.ExceptionHandlers[0];
+			var outerLeave = outerEh.TryEnd.Previous;
+			if (outerLeave.OpCode != OpCodes.Leave && outerLeave.OpCode != OpCodes.Leave_S)
+				throw new InvalidOperationException("Unexpected instruction before outer OnCreate finally: " + outerLeave.OpCode);
+
+			var leaveInner = ilMc.Create(OpCodes.Leave, outerLeave);
+			var catchStart = ilMc.Create(OpCodes.Stloc, vFatalEx);
+			var lSkipLog = ilMc.Create(OpCodes.Rethrow);
+			ilMc.InsertBefore(outerLeave, leaveInner);
+			ilMc.InsertBefore(outerLeave, catchStart);
+			ilMc.InsertBefore(outerLeave, ilMc.Create(OpCodes.Ldarg_0));
+			ilMc.InsertBefore(outerLeave, ilMc.Create(OpCodes.Ldfld, fMainLog));
+			ilMc.InsertBefore(outerLeave, ilMc.Create(OpCodes.Brfalse, lSkipLog));
+			ilMc.InsertBefore(outerLeave, ilMc.Create(OpCodes.Ldarg_0));
+			ilMc.InsertBefore(outerLeave, ilMc.Create(OpCodes.Ldfld, fMainLog));
+			ilMc.InsertBefore(outerLeave, ilMc.Create(OpCodes.Ldstr, "OnCreate FATAL: "));
+			ilMc.InsertBefore(outerLeave, ilMc.Create(OpCodes.Ldloc, vFatalEx));
+			ilMc.InsertBefore(outerLeave, ilMc.Create(OpCodes.Callvirt, objectToStringMethod));
+			ilMc.InsertBefore(outerLeave, ilMc.Create(OpCodes.Call, stringConcat2Method));
+			ilMc.InsertBefore(outerLeave, ilMc.Create(OpCodes.Callvirt, iLoggerErrorStrMethod));
+			ilMc.InsertBefore(outerLeave, lSkipLog);
+
+			mainOnCreate.Body.ExceptionHandlers.Insert(0, new ExceptionHandler(ExceptionHandlerType.Catch)
+			{
+				CatchType = exceptionTypeRef,
+				TryStart = outerEh.TryStart,
+				TryEnd = catchStart,
+				HandlerStart = catchStart,
+				HandlerEnd = outerLeave
+			});
+		}
+
+		var badNetstd = mod.AssemblyReferences.FirstOrDefault(a => a.Name == "netstandard");
+		if (badNetstd != null)
+		{
+			foreach (var tr in mod.GetTypeReferences())
+				if (tr.Scope?.Name == "netstandard") Console.Error.WriteLine("TR: " + tr.FullName);
+			foreach (var m in mod.Types.SelectMany(t => t.Methods).Where(m => m.HasBody))
+				foreach (var ins in m.Body.Instructions)
+					if (ins.Operand is MethodReference mr)
+					{
+						if (mr.DeclaringType?.Scope?.Name == "netstandard" || mr.ReturnType?.Scope?.Name == "netstandard" || mr.Parameters.Any(p => p.ParameterType?.Scope?.Name == "netstandard"))
+							Console.Error.WriteLine($"IN {m.FullName}: {mr.FullName} (decl={mr.DeclaringType?.Scope?.Name}, ret={mr.ReturnType?.Scope?.Name}, params={string.Join(",", mr.Parameters.Select(p => p.ParameterType.Scope?.Name))})");
+					}
+			throw new InvalidOperationException("Patched Android DLL unexpectedly references netstandard: " + badNetstd.FullName);
 		}
 
 		asm.Write(outputDll);
+
+		// Post-write verification of persisted PE/IL
+		var verifyResolver = new DefaultAssemblyResolver();
+		if (File.Exists(builtCoreDll))
+			verifyResolver.AddSearchDirectory(Path.GetDirectoryName(builtCoreDll)!);
+		verifyResolver.AddSearchDirectory(dllsDir);
+		using var vAsm = AssemblyDefinition.ReadAssembly(outputDll, new ReaderParameters { AssemblyResolver = verifyResolver });
+		var vMod = vAsm.MainModule;
+		if (vMod.AssemblyReferences.Any(a => a.Name == "netstandard"))
+			throw new InvalidOperationException("Post-write verify failed: netstandard ref in output");
+
+		int unresolvedTypes = 0, unresolvedMembers = 0, brokenBranches = 0, badEhs = 0;
+		foreach (var tr in vMod.GetTypeReferences())
+			if (tr.Resolve() == null) { Console.Error.WriteLine("UNRESOLVED TYPE: " + tr.FullName); unresolvedTypes++; }
+		foreach (var mr in vMod.GetMemberReferences())
+		{
+			if (mr.DeclaringType is ArrayType) continue;
+			if (mr.Resolve() == null) { Console.Error.WriteLine("UNRESOLVED MEMBER: " + mr.FullName); unresolvedMembers++; }
+		}
+		foreach (var m in vMod.Types.SelectMany(t => t.Methods).Concat(vMod.Types.SelectMany(t => t.NestedTypes).SelectMany(t => t.Methods)).Where(m => m.HasBody))
+		{
+			var instrs = new System.Collections.Generic.HashSet<Instruction>(m.Body.Instructions);
+			foreach (var ins in m.Body.Instructions)
+			{
+				if (ins.Operand is Instruction target && !instrs.Contains(target))
+				{
+					Console.Error.WriteLine($"BROKEN BRANCH in {m.FullName} at IL_{ins.Offset:x4}");
+					brokenBranches++;
+				}
+				else if (ins.Operand is Instruction[] targets && targets.Any(t => !instrs.Contains(t)))
+				{
+					Console.Error.WriteLine($"BROKEN SWITCH in {m.FullName} at IL_{ins.Offset:x4}");
+					brokenBranches++;
+				}
+			}
+			foreach (var eh in m.Body.ExceptionHandlers)
+			{
+				if (!instrs.Contains(eh.TryStart) || (eh.TryEnd != null && !instrs.Contains(eh.TryEnd)) || !instrs.Contains(eh.HandlerStart) || (eh.HandlerEnd != null && !instrs.Contains(eh.HandlerEnd)) || eh.TryStart.Offset >= (eh.TryEnd?.Offset ?? int.MaxValue) || eh.HandlerStart.Offset >= (eh.HandlerEnd?.Offset ?? int.MaxValue))
+				{
+					Console.Error.WriteLine($"BAD EH in {m.FullName}");
+					badEhs++;
+				}
+			}
+		}
+		Console.WriteLine($"Verified {outputDll}: unresolvedTypes={unresolvedTypes}, unresolvedMembers={unresolvedMembers}, brokenBranches={brokenBranches}, badEhs={badEhs}");
+		if (unresolvedTypes > 0 || unresolvedMembers > 0 || brokenBranches > 0 || badEhs > 0)
+			throw new InvalidOperationException("Post-write IL/reference verification failed");
 		Console.WriteLine("Patched successfully: " + outputDll);
 	}
 }

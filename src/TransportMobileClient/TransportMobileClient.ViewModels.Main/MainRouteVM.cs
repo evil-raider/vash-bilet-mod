@@ -562,7 +562,7 @@ public class MainRouteVM : ViewModelBase
 		catch (Exception exception)
 		{
 			Log.Error(exception, "Failed to start mini QR scanner");
-			Diag.WriteNativeEx("Route", "StartMiniScanner exception", exception);
+			Diag.WriteNativeException("Route", "StartMiniScanner exception", exception);
 			StopMiniScanner();
 		}
 		finally

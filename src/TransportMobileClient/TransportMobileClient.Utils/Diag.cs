@@ -21,7 +21,9 @@ public static class Diag
 
 	private static int _warmupStartTick;
 
-	public static Func<object, string> NativePreviewFormatter { get; set; }
+	public delegate string NativePreviewFormatterDelegate(object obj);
+
+	public static NativePreviewFormatterDelegate NativePreviewFormatter { get; set; }
 
 	public static bool Enabled
 	{
@@ -120,7 +122,7 @@ public static class Diag
 		}
 	}
 
-	public static void WriteNativeEx(string tag, string context, Exception ex)
+	public static void WriteNativeEx(string tag, string context, string errorDetails)
 	{
 		if (!Enabled)
 		{
@@ -128,11 +130,16 @@ public static class Diag
 		}
 		try
 		{
-			Logger.Error(ex, $"[{tag}] t{Environment.CurrentManagedThreadId} {context}");
+			Logger.Error($"[{tag}] t{Environment.CurrentManagedThreadId} {context}: {errorDetails}");
 		}
 		catch
 		{
 		}
+	}
+
+	public static void WriteNativeException(string tag, string context, Exception ex)
+	{
+		WriteNativeEx(tag, context, ex?.ToString() ?? "null");
 	}
 
 	public static void RegisterNativeView(object xfView, object nativeView)
@@ -174,7 +181,7 @@ public static class Diag
 			{
 				return "nativeGCd";
 			}
-			Func<object, string> fmt = NativePreviewFormatter;
+			NativePreviewFormatterDelegate fmt = NativePreviewFormatter;
 			if (fmt == null)
 			{
 				return "noFormatter(" + ObjTag(target) + ")";
@@ -224,16 +231,16 @@ public static class Diag
 		}
 	}
 
-	public static void WarmupEnd(bool hasBack, bool hasFront, Exception ex)
+	public static void WarmupEnd(bool hasBack, bool hasFront, string errorDetails)
 	{
 		if (!Enabled)
 		{
 			return;
 		}
 		int elapsed = Environment.TickCount - _warmupStartTick;
-		if (ex != null)
+		if (!string.IsNullOrEmpty(errorDetails))
 		{
-			WriteNativeEx("Warmup", $"Warmup failed after {elapsed}ms", ex);
+			WriteNativeEx("Warmup", $"Warmup failed after {elapsed}ms", errorDetails);
 		}
 		else
 		{

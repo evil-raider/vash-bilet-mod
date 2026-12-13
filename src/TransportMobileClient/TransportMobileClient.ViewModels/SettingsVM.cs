@@ -576,7 +576,7 @@ public class SettingsVM : ViewModelBase, IInitializeAsync, IDestructible
 			{
 				string msg = ((ex is SaveException) ? ex.Message : "Ошибка сохранения настроек");
 				Log.Error(ex, msg);
-				Diag.WriteNativeEx("SettingsVM", "OnSave error", ex);
+				Diag.WriteNativeException("SettingsVM", "OnSave error", ex);
 				await HideBusy();
 				await ShowError(msg);
 			}
