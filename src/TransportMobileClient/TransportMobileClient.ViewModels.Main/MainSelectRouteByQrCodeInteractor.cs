@@ -155,6 +155,7 @@ public class MainSelectRouteByQrCodeInteractor : InteractorBase
 		bool routeSet = false;
 		try
 		{
+			Log.Debug("MiniScanner QR-code: " + rawQr);
 			if (await _rep.KeyValues.GetTariffsVersion() == -1)
 			{
 				Log.Debug("MiniScanner ignored QR: tariffs not loaded yet");

@@ -571,10 +571,32 @@ public class MainRouteVM : ViewModelBase
 		}
 	}
 
-	private Task OnMiniQrCodeScanned(string rawQr)
+	private async Task OnMiniQrCodeScanned(string rawQr)
 	{
-		Diag.Write("Route", "Mini QR scanned, length=" + (rawQr?.Length ?? -1));
-		return _selectRouteByQrCodeInteractor.RunFromMiniScanner(rawQr);
+		try
+		{
+			Diag.Write("Route", "Mini QR scanned, length=" + (rawQr?.Length ?? -1));
+			if (!MainThread.IsMainThread)
+			{
+				MainThread.BeginInvokeOnMainThread(async () =>
+				{
+					try
+					{
+						await _selectRouteByQrCodeInteractor.RunFromMiniScanner(rawQr);
+					}
+					catch (Exception ex)
+					{
+						Log.Error(ex, "Mini QR scan handling failed (main thread)");
+					}
+				});
+				return;
+			}
+			await _selectRouteByQrCodeInteractor.RunFromMiniScanner(rawQr);
+		}
+		catch (Exception exception)
+		{
+			Log.Error(exception, "Mini QR scan handling failed");
+		}
 	}
 
 	private async Task SelectRouteManually()

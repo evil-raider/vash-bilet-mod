@@ -254,6 +254,13 @@ public class App : PrismApplication, IApp
 			{
 				Console.Error.WriteLine(ex);
 			}
+			try
+			{
+				LogManager.Flush(TimeSpan.FromSeconds(1.0));
+			}
+			catch
+			{
+			}
 		}
 	}
 
