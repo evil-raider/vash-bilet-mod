@@ -39,7 +39,6 @@ class Program
 		var getTicksMethod = mod.ImportReference(dateTimeType.Methods.First(m => m.Name == "get_Ticks"));
 		var stringEqualsMethod = mod.ImportReference(mscorlibMod.Types.First(t => t.FullName == "System.String").Methods.First(m => m.Name == "Equals" && m.Parameters.Count == 2 && m.Parameters[0].ParameterType.MetadataType == MetadataType.String && m.Parameters[1].ParameterType.MetadataType == MetadataType.String));
 		var stringOpEqMethod = mod.ImportReference(mscorlibMod.Types.First(t => t.FullName == "System.String").Methods.First(m => m.Name == "op_Equality"));
-		var stringIsNullOrEmptyMethod = mod.ImportReference(mscorlibMod.Types.First(t => t.FullName == "System.String").Methods.First(m => m.Name == "IsNullOrEmpty" && m.Parameters.Count == 1));
 		var objectTypeRef = mod.ImportReference(mscorlibMod.Types.First(t => t.FullName == "System.Object"));
 		var exceptionTypeRef = mod.ImportReference(mscorlibMod.Types.First(t => t.FullName == "System.Exception"));
 
@@ -93,20 +92,6 @@ class Program
 		var useCaseRef = mod.ImportReference(useCaseType);
 		var useCaseArrayRef = new ArrayType(useCaseRef);
 
-		var imageAnalysisType = mod.GetTypeReferences().First(t => t.FullName == "AndroidX.Camera.Core.ImageAnalysis").Resolve();
-		var imageAnalysisRef = mod.ImportReference(imageAnalysisType);
-		var clearAnalyzerMethod = mod.ImportReference(imageAnalysisType.Methods.First(m => m.Name == "ClearAnalyzer" && m.Parameters.Count == 0));
-
-		var listOpenType = mscorlibMod.Types.First(t => t.FullName == "System.Collections.Generic.List`1");
-		var listStringType = new GenericInstanceType(mod.ImportReference(listOpenType));
-		listStringType.GenericArguments.Add(mod.TypeSystem.String);
-		var listStringGetCount = new MethodReference("get_Count", mod.TypeSystem.Int32, listStringType) { HasThis = true };
-		var listStringGetItem = new MethodReference("get_Item", listOpenType.GenericParameters[0], listStringType)
-		{
-			HasThis = true,
-			Parameters = { new ParameterDefinition(mod.TypeSystem.Int32) }
-		};
-
 		var getComponentActivityLifecycleMethod = mod.ImportReference(componentActivityType.Methods.First(m => m.Name == "get_Lifecycle"));
 		var removeObserverMethod = mod.ImportReference(lifecycleType.Methods.First(m => m.Name == "RemoveObserver"));
 		var addObserverMethod = mod.ImportReference(lifecycleType.Methods.First(m => m.Name == "AddObserver"));
@@ -131,10 +116,6 @@ class Program
 		var fCameraExecutor = previewType.Fields.First(f => f.Name == "_cameraExecutor");
 		var fCamera = previewType.Fields.First(f => f.Name == "_camera");
 		var fOnBarcodeScanned = previewType.Fields.First(f => f.Name == "OnBarcodeScanned");
-		var fPreviewLog = previewType.Fields.First(f => f.Name == "Log");
-		var logErrorExMethod = previewType.Methods.First(m => m.Name == "BindCameraToLifecycle").Body.Instructions
-			.Select(i => i.Operand as MethodReference)
-			.First(mr => mr != null && mr.Name == "Error" && mr.Parameters.Count == 2 && mr.Parameters[0].ParameterType.FullName == "System.Exception");
 
 		// Add new fields
 		var fIsMiniMode = new FieldDefinition("_isMiniMode", FieldAttributes.Private, mod.TypeSystem.Boolean);
@@ -142,7 +123,6 @@ class Program
 		var fDisposed = new FieldDefinition("_disposed", FieldAttributes.Private, mod.TypeSystem.Boolean);
 		var fCameraProvider = new FieldDefinition("_cameraProvider", FieldAttributes.Private, mod.ImportReference(processCameraProviderType));
 		var fBoundUseCases = new FieldDefinition("_boundUseCases", FieldAttributes.Private, useCaseArrayRef);
-		var fImageAnalysis = new FieldDefinition("_imageAnalysis", FieldAttributes.Private, imageAnalysisRef);
 		var fQrFrame = new FieldDefinition("_qrFrame", FieldAttributes.Private, mod.ImportReference(imageViewType));
 		var fLastMiniScanTicks = new FieldDefinition("_lastMiniScanTicks", FieldAttributes.Private, mod.TypeSystem.Int64);
 		var fLastMiniScanCode = new FieldDefinition("_lastMiniScanCode", FieldAttributes.Private, mod.TypeSystem.String);
@@ -155,7 +135,6 @@ class Program
 		previewType.Fields.Add(fDisposed);
 		previewType.Fields.Add(fCameraProvider);
 		previewType.Fields.Add(fBoundUseCases);
-		previewType.Fields.Add(fImageAnalysis);
 		previewType.Fields.Add(fQrFrame);
 		previewType.Fields.Add(fLastMiniScanTicks);
 		previewType.Fields.Add(fLastMiniScanCode);
@@ -238,82 +217,32 @@ class Program
 		}
 		previewType.Methods.Add(onPreviewChildAddedMethod);
 
-		// Add PauseMini() -> sets _isPaused = true, removes relayout callbacks, clears analyzer, unbinds _boundUseCases without destroying View
+		// Add PauseMini() -> sets _isPaused = true, removes relayout callbacks, unbinds _boundUseCases without destroying View
 		var pauseMiniMethod = new MethodDefinition("PauseMini", MethodAttributes.Private | MethodAttributes.HideBySig, mod.TypeSystem.Void);
 		{
 			var il = pauseMiniMethod.Body.GetILProcessor();
-			il.Body.InitLocals = true;
-			var vEx = new VariableDefinition(exceptionTypeRef);
-			il.Body.Variables.Add(vEx);
+			var skipRemoveCb = il.Create(OpCodes.Ldarg_0);
+			var tryStart = il.Create(OpCodes.Ldarg_0);
+			var afterTry = il.Create(OpCodes.Ret);
+			var lEndTry = il.Create(OpCodes.Leave_S, afterTry);
+			var tryEnd = il.Create(OpCodes.Pop);
 
-			// _isPaused = true;
 			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Ldc_I4_1));
 			il.Append(il.Create(OpCodes.Stfld, fIsPaused));
 
-			// try { if (_relayoutRunnable != null) RemoveCallbacks(_relayoutRunnable); } catch {}
-			var tryCbStart = il.Create(OpCodes.Ldarg_0);
-			var afterTryCb = il.Create(OpCodes.Ldarg_0);
-			var lEndTryCb = il.Create(OpCodes.Leave_S, afterTryCb);
-			var tryCbCatch = il.Create(OpCodes.Pop);
-
-			il.Append(tryCbStart);
+			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Ldfld, fRelayoutRunnable));
-			il.Append(il.Create(OpCodes.Brfalse_S, lEndTryCb));
+			il.Append(il.Create(OpCodes.Brfalse_S, skipRemoveCb));
 			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Ldfld, fRelayoutRunnable));
 			il.Append(il.Create(OpCodes.Callvirt, removeCallbacksMethod));
 			il.Append(il.Create(OpCodes.Pop));
-			il.Append(lEndTryCb);
-			il.Append(tryCbCatch);
-			il.Append(il.Create(OpCodes.Leave_S, afterTryCb));
-			pauseMiniMethod.Body.ExceptionHandlers.Add(new ExceptionHandler(ExceptionHandlerType.Catch)
-			{
-				CatchType = exceptionTypeRef,
-				TryStart = tryCbStart,
-				TryEnd = tryCbCatch,
-				HandlerStart = tryCbCatch,
-				HandlerEnd = afterTryCb
-			});
 
-			// _camera = null;
-			il.Append(afterTryCb);
+			il.Append(skipRemoveCb);
 			il.Append(il.Create(OpCodes.Ldnull));
 			il.Append(il.Create(OpCodes.Stfld, fCamera));
-
-			// try { if (_imageAnalysis != null) { _imageAnalysis.ClearAnalyzer(); _imageAnalysis = null; } } catch {}
-			var tryAnStart = il.Create(OpCodes.Ldarg_0);
-			var afterTryAn = il.Create(OpCodes.Ldarg_0);
-			var lEndTryAn = il.Create(OpCodes.Leave_S, afterTryAn);
-			var tryAnCatch = il.Create(OpCodes.Pop);
-
-			il.Append(tryAnStart);
-			il.Append(il.Create(OpCodes.Ldfld, fImageAnalysis));
-			il.Append(il.Create(OpCodes.Brfalse_S, lEndTryAn));
-			il.Append(il.Create(OpCodes.Ldarg_0));
-			il.Append(il.Create(OpCodes.Ldfld, fImageAnalysis));
-			il.Append(il.Create(OpCodes.Callvirt, clearAnalyzerMethod));
-			il.Append(il.Create(OpCodes.Ldarg_0));
-			il.Append(il.Create(OpCodes.Ldnull));
-			il.Append(il.Create(OpCodes.Stfld, fImageAnalysis));
-			il.Append(lEndTryAn);
-			il.Append(tryAnCatch);
-			il.Append(il.Create(OpCodes.Leave_S, afterTryAn));
-			pauseMiniMethod.Body.ExceptionHandlers.Add(new ExceptionHandler(ExceptionHandlerType.Catch)
-			{
-				CatchType = exceptionTypeRef,
-				TryStart = tryAnStart,
-				TryEnd = tryAnCatch,
-				HandlerStart = tryAnCatch,
-				HandlerEnd = afterTryAn
-			});
-
-			// try { if (_cameraProvider != null && _boundUseCases != null) { _cameraProvider.Unbind(_boundUseCases); _boundUseCases = null; } } catch (Exception ex) { Log.Error(ex, "PauseMini unbind failed"); }
-			var tryStart = afterTryAn;
-			var afterTry = il.Create(OpCodes.Ret);
-			var lEndTry = il.Create(OpCodes.Leave_S, afterTry);
-			var tryEnd = il.Create(OpCodes.Stloc, vEx);
 
 			il.Append(tryStart);
 			il.Append(il.Create(OpCodes.Ldfld, fCameraProvider));
@@ -331,10 +260,6 @@ class Program
 			il.Append(il.Create(OpCodes.Stfld, fBoundUseCases));
 			il.Append(lEndTry);
 			il.Append(tryEnd);
-			il.Append(il.Create(OpCodes.Ldsfld, fPreviewLog));
-			il.Append(il.Create(OpCodes.Ldloc, vEx));
-			il.Append(il.Create(OpCodes.Ldstr, "PauseMini unbind failed"));
-			il.Append(il.Create(OpCodes.Callvirt, logErrorExMethod));
 			il.Append(il.Create(OpCodes.Leave_S, afterTry));
 
 			pauseMiniMethod.Body.ExceptionHandlers.Add(new ExceptionHandler(ExceptionHandlerType.Catch)
@@ -571,12 +496,6 @@ class Program
 			il.InsertAfter(stloc1, il.Create(OpCodes.Stfld, fCameraProvider));
 			il.InsertAfter(stloc1, il.Create(OpCodes.Ldloc_1));
 			il.InsertAfter(stloc1, il.Create(OpCodes.Ldarg_0));
-
-			// Find stloc.s 4 (stores ImageAnalysis)
-			var stloc4 = onStartScanning.Body.Instructions.First(i => i.OpCode == OpCodes.Stloc_S && i.Operand is VariableDefinition vd && vd.Index == 4);
-			il.InsertAfter(stloc4, il.Create(OpCodes.Stfld, fImageAnalysis));
-			il.InsertAfter(stloc4, il.Create(OpCodes.Ldloc_S, (VariableDefinition)stloc4.Operand));
-			il.InsertAfter(stloc4, il.Create(OpCodes.Ldarg_0));
 		}
 
 		// 5. Patch BindCameraToLifecycle: check _disposed || _isPaused, safe Platform.CurrentActivity is MainActivity, 2 use cases in mini mode, relayout scheduling, _lifecycleObserver tracking, Application.Context Toast guarded by !_disposed
@@ -723,7 +642,7 @@ class Program
 			il.InsertBefore(newCallAppCtx, il.Create(OpCodes.Leave, leaveTarget));
 		}
 
-		// 6. Patch <>c__DisplayClass31_0::<BuildImageAnalyzer>b__0 (valid IL, null/empty guards, try/catch, _disposed || _isPaused)
+		// 6. Patch <>c__DisplayClass31_0::<BuildImageAnalyzer>b__0 (check _disposed || _isPaused)
 		var dispClass = previewType.NestedTypes.First(t => t.Name == "<>c__DisplayClass31_0");
 		var fThis = dispClass.Fields.First(f => f.Name == "<>4__this");
 		var fCaptured = dispClass.Fields.First(f => f.Name == "barcodeWasCaptured");
@@ -732,104 +651,77 @@ class Program
 			var shutdownMethod = lambda.Body.Instructions
 				.Select(i => i.Operand as MethodReference)
 				.First(mr => mr != null && mr.Name == "Shutdown");
+			var linqFirstMethod = lambda.Body.Instructions
+				.Select(i => i.Operand as MethodReference)
+				.First(mr => mr != null && mr.Name == "First");
 			var actionInvokeMethod = lambda.Body.Instructions
 				.Select(i => i.Operand as MethodReference)
 				.First(mr => mr != null && mr.Name == "Invoke");
 
 			var il = lambda.Body.GetILProcessor();
 			il.Body.Instructions.Clear();
-			il.Body.ExceptionHandlers.Clear();
 			il.Body.Variables.Clear();
 			il.Body.InitLocals = true;
 
 			var vCode = new VariableDefinition(mod.TypeSystem.String);
 			var vNow = new VariableDefinition(mod.TypeSystem.Int64);
 			var vDt = new VariableDefinition(mod.ImportReference(dateTimeType));
-			var vEx = new VariableDefinition(exceptionTypeRef);
 			il.Body.Variables.Add(vCode);
 			il.Body.Variables.Add(vNow);
 			il.Body.Variables.Add(vDt);
-			il.Body.Variables.Add(vEx);
 
-			var lTryStart = il.Create(OpCodes.Ldarg_0);
-			var lEnd = il.Create(OpCodes.Ret);
-			var lLeaveEnd = il.Create(OpCodes.Leave, lEnd);
-			var lMiniStart = il.Create(OpCodes.Call, getUtcNowMethod);
+			var lMini = il.Create(OpCodes.Ldarg_1);
+			var lRet = il.Create(OpCodes.Ret);
+			var lNotMiniInvoke = il.Create(OpCodes.Pop);
 			var lCheckMiniInterval = il.Create(OpCodes.Ldloc_1);
 			var lUpdateAndInvoke = il.Create(OpCodes.Ldarg_0);
-			var lFullSkipShutdown = il.Create(OpCodes.Ldarg_0);
-			var lFullPopNull = il.Create(OpCodes.Pop);
-			var lMiniPopNull = il.Create(OpCodes.Pop);
-			var lCatch = il.Create(OpCodes.Stloc, vEx);
 
-			// try {
-			// if (<>4__this == null || <>4__this._disposed || <>4__this._isPaused) return;
-			il.Append(lTryStart);
-			il.Append(il.Create(OpCodes.Ldfld, fThis));
-			il.Append(il.Create(OpCodes.Brfalse, lLeaveEnd));
-
+			// if (<>4__this._disposed || <>4__this._isPaused) return;
 			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Ldfld, fThis));
 			il.Append(il.Create(OpCodes.Ldfld, fDisposed));
-			il.Append(il.Create(OpCodes.Brtrue, lLeaveEnd));
+			il.Append(il.Create(OpCodes.Brtrue, lRet));
 
 			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Ldfld, fThis));
 			il.Append(il.Create(OpCodes.Ldfld, fIsPaused));
-			il.Append(il.Create(OpCodes.Brtrue, lLeaveEnd));
+			il.Append(il.Create(OpCodes.Brtrue, lRet));
 
-			// if (barcodes == null || barcodes.Count == 0) return;
-			il.Append(il.Create(OpCodes.Ldarg_1));
-			il.Append(il.Create(OpCodes.Brfalse, lLeaveEnd));
-			il.Append(il.Create(OpCodes.Ldarg_1));
-			il.Append(il.Create(OpCodes.Callvirt, listStringGetCount));
-			il.Append(il.Create(OpCodes.Ldc_I4_0));
-			il.Append(il.Create(OpCodes.Ble, lLeaveEnd));
-
-			// string code = barcodes[0];
-			// if (string.IsNullOrEmpty(code)) return;
-			il.Append(il.Create(OpCodes.Ldarg_1));
-			il.Append(il.Create(OpCodes.Ldc_I4_0));
-			il.Append(il.Create(OpCodes.Callvirt, listStringGetItem));
-			il.Append(il.Create(OpCodes.Stloc_0));
-			il.Append(il.Create(OpCodes.Ldloc_0));
-			il.Append(il.Create(OpCodes.Call, stringIsNullOrEmptyMethod));
-			il.Append(il.Create(OpCodes.Brtrue, lLeaveEnd));
-
-			// if (<>4__this._isMiniMode) goto lMiniStart;
+			// if (<>4__this._isMiniMode) goto lMini;
 			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Ldfld, fThis));
 			il.Append(il.Create(OpCodes.Ldfld, fIsMiniMode));
-			il.Append(il.Create(OpCodes.Brtrue, lMiniStart));
+			il.Append(il.Create(OpCodes.Brtrue, lMini));
 
 			// Fullscreen path:
 			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Ldfld, fCaptured));
-			il.Append(il.Create(OpCodes.Brtrue, lLeaveEnd));
+			il.Append(il.Create(OpCodes.Brtrue, lRet));
+			il.Append(il.Create(OpCodes.Ldarg_0));
+			il.Append(il.Create(OpCodes.Ldfld, fThis));
+			il.Append(il.Create(OpCodes.Ldfld, fCameraExecutor));
+			il.Append(il.Create(OpCodes.Callvirt, shutdownMethod));
 			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Ldc_I4_1));
 			il.Append(il.Create(OpCodes.Stfld, fCaptured));
 			il.Append(il.Create(OpCodes.Ldarg_0));
 			il.Append(il.Create(OpCodes.Ldfld, fThis));
-			il.Append(il.Create(OpCodes.Ldfld, fCameraExecutor));
-			il.Append(il.Create(OpCodes.Brfalse_S, lFullSkipShutdown));
-			il.Append(il.Create(OpCodes.Ldarg_0));
-			il.Append(il.Create(OpCodes.Ldfld, fThis));
-			il.Append(il.Create(OpCodes.Ldfld, fCameraExecutor));
-			il.Append(il.Create(OpCodes.Callvirt, shutdownMethod));
-			il.Append(lFullSkipShutdown);
-			il.Append(il.Create(OpCodes.Ldfld, fThis));
 			il.Append(il.Create(OpCodes.Ldfld, fOnBarcodeScanned));
 			il.Append(il.Create(OpCodes.Dup));
-			il.Append(il.Create(OpCodes.Brfalse_S, lFullPopNull));
-			il.Append(il.Create(OpCodes.Ldloc_0));
+			il.Append(il.Create(OpCodes.Brfalse, lNotMiniInvoke));
+			il.Append(il.Create(OpCodes.Ldarg_1));
+			il.Append(il.Create(OpCodes.Call, linqFirstMethod));
 			il.Append(il.Create(OpCodes.Callvirt, actionInvokeMethod));
-			il.Append(il.Create(OpCodes.Leave, lEnd));
-			il.Append(lFullPopNull);
-			il.Append(il.Create(OpCodes.Leave, lEnd));
+			il.Append(il.Create(OpCodes.Ret));
+			il.Append(lNotMiniInvoke);
+			il.Append(il.Create(OpCodes.Ret));
 
 			// Mini path:
-			il.Append(lMiniStart);
+			il.Append(lMini);
+			il.Append(il.Create(OpCodes.Call, linqFirstMethod));
+			il.Append(il.Create(OpCodes.Stloc_0));
+
+			il.Append(il.Create(OpCodes.Call, getUtcNowMethod));
 			il.Append(il.Create(OpCodes.Stloc_2));
 			il.Append(il.Create(OpCodes.Ldloca_S, vDt));
 			il.Append(il.Create(OpCodes.Call, getTicksMethod));
@@ -850,7 +742,7 @@ class Program
 			il.Append(il.Create(OpCodes.Ldfld, fLastMiniScanTicks));
 			il.Append(il.Create(OpCodes.Sub));
 			il.Append(il.Create(OpCodes.Ldc_I8, 1500L));
-			il.Append(il.Create(OpCodes.Blt, lLeaveEnd));
+			il.Append(il.Create(OpCodes.Blt_S, lRet));
 
 			il.Append(lCheckMiniInterval);
 			il.Append(il.Create(OpCodes.Ldarg_0));
@@ -858,7 +750,7 @@ class Program
 			il.Append(il.Create(OpCodes.Ldfld, fLastMiniScanTicks));
 			il.Append(il.Create(OpCodes.Sub));
 			il.Append(il.Create(OpCodes.Ldc_I8, 350L));
-			il.Append(il.Create(OpCodes.Blt, lLeaveEnd));
+			il.Append(il.Create(OpCodes.Blt_S, lRet));
 
 			il.Append(lUpdateAndInvoke);
 			il.Append(il.Create(OpCodes.Ldfld, fThis));
@@ -874,31 +766,13 @@ class Program
 			il.Append(il.Create(OpCodes.Ldfld, fThis));
 			il.Append(il.Create(OpCodes.Ldfld, fOnBarcodeScanned));
 			il.Append(il.Create(OpCodes.Dup));
-			il.Append(il.Create(OpCodes.Brfalse_S, lMiniPopNull));
+			var lPopNull = il.Create(OpCodes.Pop);
+			il.Append(il.Create(OpCodes.Brfalse_S, lPopNull));
 			il.Append(il.Create(OpCodes.Ldloc_0));
 			il.Append(il.Create(OpCodes.Callvirt, actionInvokeMethod));
-			il.Append(il.Create(OpCodes.Leave_S, lEnd));
-			il.Append(lMiniPopNull);
-			il.Append(lLeaveEnd);
-
-			// } catch (Exception ex) { Log.Error(ex, "BuildImageAnalyzer callback failed"); }
-			il.Append(lCatch);
-			il.Append(il.Create(OpCodes.Ldsfld, fPreviewLog));
-			il.Append(il.Create(OpCodes.Ldloc, vEx));
-			il.Append(il.Create(OpCodes.Ldstr, "BuildImageAnalyzer callback failed"));
-			il.Append(il.Create(OpCodes.Callvirt, logErrorExMethod));
-			il.Append(il.Create(OpCodes.Leave_S, lEnd));
-
-			il.Append(lEnd);
-
-			il.Body.ExceptionHandlers.Add(new ExceptionHandler(ExceptionHandlerType.Catch)
-			{
-				CatchType = exceptionTypeRef,
-				TryStart = lTryStart,
-				TryEnd = lCatch,
-				HandlerStart = lCatch,
-				HandlerEnd = lEnd
-			});
+			il.Append(il.Create(OpCodes.Ret));
+			il.Append(lPopNull);
+			il.Append(lRet);
 		}
 
 		// 7. Patch ActivityLifecycleObserver::OnStart: check _that._disposed
@@ -1083,35 +957,8 @@ class Program
 			il.Append(il.Create(OpCodes.Ldnull));
 			il.Append(il.Create(OpCodes.Stfld, fCamera));
 
-			// try { if (_imageAnalysis != null) { _imageAnalysis.ClearAnalyzer(); _imageAnalysis = null; } } catch {}
-			var tryAnStart = il.Create(OpCodes.Ldarg_0);
-			var afterTryAn = il.Create(OpCodes.Ldarg_0);
-			var lEndTryAn = il.Create(OpCodes.Leave_S, afterTryAn);
-			var tryAnCatch = il.Create(OpCodes.Pop);
-
-			il.Append(tryAnStart);
-			il.Append(il.Create(OpCodes.Ldfld, fImageAnalysis));
-			il.Append(il.Create(OpCodes.Brfalse_S, lEndTryAn));
-			il.Append(il.Create(OpCodes.Ldarg_0));
-			il.Append(il.Create(OpCodes.Ldfld, fImageAnalysis));
-			il.Append(il.Create(OpCodes.Callvirt, clearAnalyzerMethod));
-			il.Append(il.Create(OpCodes.Ldarg_0));
-			il.Append(il.Create(OpCodes.Ldnull));
-			il.Append(il.Create(OpCodes.Stfld, fImageAnalysis));
-			il.Append(lEndTryAn);
-			il.Append(tryAnCatch);
-			il.Append(il.Create(OpCodes.Leave_S, afterTryAn));
-			il.Body.ExceptionHandlers.Add(new ExceptionHandler(ExceptionHandlerType.Catch)
-			{
-				CatchType = exceptionTypeRef,
-				TryStart = tryAnStart,
-				TryEnd = tryAnCatch,
-				HandlerStart = tryAnCatch,
-				HandlerEnd = afterTryAn
-			});
-
 			// try { if (_cameraProvider != null && _boundUseCases != null) { _cameraProvider.Unbind(_boundUseCases); _boundUseCases = null; _cameraProvider = null; } } catch {}
-			var try2Start = afterTryAn;
+			var try2Start = il.Create(OpCodes.Ldarg_0);
 			var afterTry2 = il.Create(OpCodes.Ldarg_0);
 			var lEndTry2 = il.Create(OpCodes.Leave_S, afterTry2);
 			var try2End = il.Create(OpCodes.Pop);
@@ -1272,329 +1119,6 @@ class Program
 				il.Append(lRet);
 			}
 			rendererType.Methods.Add(onPropChangedMethod);
-		}
-
-		// 10. Harden LuminosityAnalyzer: cache static IBarcodeScanner, guard null image/Image/RawValue, wrap Analyze/OnSuccess/OnComplete in try/catch
-		{
-			var lumaType = mod.Types.First(t => t.FullName == "TransportMobileClient.Droid.Controls.QrCodeScanning.LuminosityAnalyzer");
-			var fLumaLog = lumaType.Fields.First(f => f.Name == "Log");
-			var fLumaListener = lumaType.Fields.First(f => f.Name == "_lumaListener");
-			var analyzeMethod = lumaType.Methods.First(m => m.Name == "Analyze");
-
-			var onSuccessType = lumaType.NestedTypes.First(t => t.Name == "OnSuccessListener");
-			var onSuccessMethod = onSuccessType.Methods.First(m => m.Name == "OnSuccess");
-			var fOnSuccessListener = onSuccessType.Fields.First(f => f.Name == "_lumaListener");
-
-			var onCompleteType = lumaType.NestedTypes.First(t => t.Name == "OnCompleteListener");
-			var onCompleteMethod = onCompleteType.Methods.First(m => m.Name == "OnComplete");
-			var fOnCompleteImage = onCompleteType.Fields.First(f => f.Name == "_image");
-
-			var iBarcodeScannerRef = analyzeMethod.Body.Instructions
-				.Select(i => i.Operand as MethodReference)
-				.First(mr => mr != null && mr.Name == "GetClient").ReturnType;
-			var fCachedScanner = new FieldDefinition("_cachedScanner", FieldAttributes.Private | FieldAttributes.Static, iBarcodeScannerRef);
-			lumaType.Fields.Add(fCachedScanner);
-
-			// 10a. Patch Analyze(IImageProxy image)
-			{
-				var origInstrs = analyzeMethod.Body.Instructions.ToList();
-				var getImageRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "get_Image");
-				var getImageInfoRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "get_ImageInfo");
-				var getRotDegRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "get_RotationDegrees");
-				var fromMediaImageRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "FromMediaImage");
-				var optsBuilderCtorRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == ".ctor" && mr.DeclaringType.Name == "Builder");
-				var arrayEmptyIntRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "Empty");
-				var setFormatsRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "SetBarcodeFormats");
-				var buildOptsRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "Build");
-				var getClientRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "GetClient");
-				var processRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "Process");
-				var onSuccessCtorRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == ".ctor" && mr.DeclaringType.Name == "OnSuccessListener");
-				var addSuccessRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "AddOnSuccessListener");
-				var onCompleteCtorRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == ".ctor" && mr.DeclaringType.Name == "OnCompleteListener");
-				var addCompleteRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "AddOnCompleteListener");
-				var closeImageRef = onCompleteMethod.Body.Instructions.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "Close");
-				var inputImageRef = analyzeMethod.Body.Variables[0].VariableType;
-
-				var il = analyzeMethod.Body.GetILProcessor();
-				il.Body.Instructions.Clear();
-				il.Body.ExceptionHandlers.Clear();
-				il.Body.Variables.Clear();
-				il.Body.InitLocals = true;
-
-				var vInputImage = new VariableDefinition(inputImageRef);
-				var vScanner = new VariableDefinition(iBarcodeScannerRef);
-				var vEx = new VariableDefinition(exceptionTypeRef);
-				il.Body.Variables.Add(vInputImage);
-				il.Body.Variables.Add(vScanner);
-				il.Body.Variables.Add(vEx);
-
-				var lTryStart = il.Create(OpCodes.Ldarg_1);
-				var lEnd = il.Create(OpCodes.Ret);
-				var lCloseAndReturn = il.Create(OpCodes.Ldarg_1);
-				var lHaveScanner = il.Create(OpCodes.Ldloc, vScanner);
-				var lCatch = il.Create(OpCodes.Stloc, vEx);
-				var lCloseTryStart = il.Create(OpCodes.Ldarg_1);
-				var lCloseLeave = il.Create(OpCodes.Leave_S, lEnd);
-				var lCloseCatch = il.Create(OpCodes.Pop);
-				var lLeaveEndFromTry = il.Create(OpCodes.Leave, lEnd);
-
-				// try {
-				// if (image == null) return;
-				il.Append(lTryStart);
-				il.Append(il.Create(OpCodes.Brfalse, lLeaveEndFromTry));
-
-				// if (image.Image == null) { image.Close(); return; }
-				il.Append(il.Create(OpCodes.Ldarg_1));
-				il.Append(il.Create(OpCodes.Callvirt, getImageRef));
-				il.Append(il.Create(OpCodes.Brfalse_S, lCloseAndReturn));
-
-				// InputImage p = InputImage.FromMediaImage(image.Image, image.ImageInfo.RotationDegrees);
-				il.Append(il.Create(OpCodes.Ldarg_1));
-				il.Append(il.Create(OpCodes.Callvirt, getImageRef));
-				il.Append(il.Create(OpCodes.Ldarg_1));
-				il.Append(il.Create(OpCodes.Callvirt, getImageInfoRef));
-				il.Append(il.Create(OpCodes.Callvirt, getRotDegRef));
-				il.Append(il.Create(OpCodes.Call, fromMediaImageRef));
-				il.Append(il.Create(OpCodes.Stloc, vInputImage));
-
-				// var scanner = _cachedScanner;
-				// if (scanner == null) { scanner = BarcodeScanning.GetClient(...); _cachedScanner = scanner; }
-				il.Append(il.Create(OpCodes.Ldsfld, fCachedScanner));
-				il.Append(il.Create(OpCodes.Stloc, vScanner));
-				il.Append(il.Create(OpCodes.Ldloc, vScanner));
-				il.Append(il.Create(OpCodes.Brtrue_S, lHaveScanner));
-
-				il.Append(il.Create(OpCodes.Newobj, optsBuilderCtorRef));
-				il.Append(il.Create(OpCodes.Ldc_I4, 256));
-				il.Append(il.Create(OpCodes.Call, arrayEmptyIntRef));
-				il.Append(il.Create(OpCodes.Callvirt, setFormatsRef));
-				il.Append(il.Create(OpCodes.Callvirt, buildOptsRef));
-				il.Append(il.Create(OpCodes.Call, getClientRef));
-				il.Append(il.Create(OpCodes.Stloc, vScanner));
-				il.Append(il.Create(OpCodes.Ldloc, vScanner));
-				il.Append(il.Create(OpCodes.Stsfld, fCachedScanner));
-
-				// scanner.Process(p).AddOnSuccessListener(new OnSuccessListener(_lumaListener)).AddOnCompleteListener(new OnCompleteListener(image));
-				il.Append(lHaveScanner);
-				il.Append(il.Create(OpCodes.Ldloc, vInputImage));
-				il.Append(il.Create(OpCodes.Callvirt, processRef));
-				il.Append(il.Create(OpCodes.Ldarg_0));
-				il.Append(il.Create(OpCodes.Ldfld, fLumaListener));
-				il.Append(il.Create(OpCodes.Newobj, onSuccessCtorRef));
-				il.Append(il.Create(OpCodes.Callvirt, addSuccessRef));
-				il.Append(il.Create(OpCodes.Ldarg_1));
-				il.Append(il.Create(OpCodes.Newobj, onCompleteCtorRef));
-				il.Append(il.Create(OpCodes.Callvirt, addCompleteRef));
-				il.Append(il.Create(OpCodes.Pop));
-				il.Append(il.Create(OpCodes.Leave_S, lEnd));
-
-				il.Append(lCloseAndReturn);
-				il.Append(il.Create(OpCodes.Callvirt, closeImageRef));
-				il.Append(lLeaveEndFromTry);
-
-				// } catch (Exception ex) { Log.Error(ex, "LuminosityAnalyzer.Analyze failed"); try { image?.Close(); } catch {} }
-				il.Append(lCatch);
-				il.Append(il.Create(OpCodes.Ldsfld, fLumaLog));
-				il.Append(il.Create(OpCodes.Ldloc, vEx));
-				il.Append(il.Create(OpCodes.Ldstr, "LuminosityAnalyzer.Analyze failed"));
-				il.Append(il.Create(OpCodes.Callvirt, logErrorExMethod));
-
-				il.Append(lCloseTryStart);
-				il.Append(il.Create(OpCodes.Brfalse_S, lCloseLeave));
-				il.Append(il.Create(OpCodes.Ldarg_1));
-				il.Append(il.Create(OpCodes.Callvirt, closeImageRef));
-				il.Append(lCloseLeave);
-				il.Append(lCloseCatch);
-				il.Append(il.Create(OpCodes.Leave_S, lEnd));
-
-				il.Append(lEnd);
-
-				analyzeMethod.Body.ExceptionHandlers.Add(new ExceptionHandler(ExceptionHandlerType.Catch)
-				{
-					CatchType = exceptionTypeRef,
-					TryStart = lCloseTryStart,
-					TryEnd = lCloseCatch,
-					HandlerStart = lCloseCatch,
-					HandlerEnd = lEnd
-				});
-				analyzeMethod.Body.ExceptionHandlers.Add(new ExceptionHandler(ExceptionHandlerType.Catch)
-				{
-					CatchType = exceptionTypeRef,
-					TryStart = lTryStart,
-					TryEnd = lCatch,
-					HandlerStart = lCatch,
-					HandlerEnd = lEnd
-				});
-			}
-
-			// 10b. Patch OnSuccessListener.OnSuccess: guard null javaList/item/rawValue and wrap in try/catch
-			{
-				var origInstrs = onSuccessMethod.Body.Instructions.ToList();
-				var javaCastRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "JavaCast");
-				var listCtorRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == ".ctor" && mr.DeclaringType.Name == "List`1");
-				var getEnumRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "GetEnumerator");
-				var getCurRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "get_Current");
-				var getRawValRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "get_RawValue");
-				var listAddRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "Add");
-				var strConcatRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "Concat");
-				var logDebugRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "Debug");
-				var moveNextRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "MoveNext");
-				var disposeRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "Dispose");
-				var invokeRef = origInstrs.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "Invoke");
-				var javaListType = onSuccessMethod.Body.Variables[0].VariableType;
-				var enumType = onSuccessMethod.Body.Variables[2].VariableType;
-
-				var il = onSuccessMethod.Body.GetILProcessor();
-				il.Body.Instructions.Clear();
-				il.Body.ExceptionHandlers.Clear();
-				il.Body.Variables.Clear();
-				il.Body.InitLocals = true;
-
-				var vJavaList = new VariableDefinition(javaListType);
-				var vList = new VariableDefinition(listStringType);
-				var vEnum = new VariableDefinition(enumType);
-				var vRaw = new VariableDefinition(mod.TypeSystem.String);
-				var vItem = new VariableDefinition(getRawValRef.DeclaringType);
-				var vEx = new VariableDefinition(exceptionTypeRef);
-				il.Body.Variables.Add(vJavaList);
-				il.Body.Variables.Add(vList);
-				il.Body.Variables.Add(vEnum);
-				il.Body.Variables.Add(vRaw);
-				il.Body.Variables.Add(vItem);
-				il.Body.Variables.Add(vEx);
-
-				var lTryStart = il.Create(OpCodes.Ldarg_1);
-				var lEnd = il.Create(OpCodes.Ret);
-				var lLeaveEnd = il.Create(OpCodes.Leave, lEnd);
-				var lLoopCond = il.Create(OpCodes.Ldloc, vEnum);
-				var lLoopBody = il.Create(OpCodes.Ldloc, vEnum);
-				var lFinallyStart = il.Create(OpCodes.Ldloc, vEnum);
-				var lFinallyEnd = il.Create(OpCodes.Endfinally);
-				var lAfterFinally = il.Create(OpCodes.Ldloc, vList);
-				var lCatch = il.Create(OpCodes.Stloc, vEx);
-
-				il.Append(lTryStart);
-				il.Append(il.Create(OpCodes.Brfalse, lLeaveEnd));
-
-				il.Append(il.Create(OpCodes.Ldarg_1));
-				il.Append(il.Create(OpCodes.Call, javaCastRef));
-				il.Append(il.Create(OpCodes.Stloc, vJavaList));
-				il.Append(il.Create(OpCodes.Ldloc, vJavaList));
-				il.Append(il.Create(OpCodes.Brfalse, lLeaveEnd));
-
-				il.Append(il.Create(OpCodes.Newobj, listCtorRef));
-				il.Append(il.Create(OpCodes.Stloc, vList));
-
-				il.Append(il.Create(OpCodes.Ldloc, vJavaList));
-				il.Append(il.Create(OpCodes.Callvirt, getEnumRef));
-				il.Append(il.Create(OpCodes.Stloc, vEnum));
-
-				var lInnerTryStart = il.Create(OpCodes.Br_S, lLoopCond);
-				il.Append(lInnerTryStart);
-
-				il.Append(lLoopBody);
-				il.Append(il.Create(OpCodes.Callvirt, getCurRef));
-				il.Append(il.Create(OpCodes.Stloc, vItem));
-				il.Append(il.Create(OpCodes.Ldloc, vItem));
-				il.Append(il.Create(OpCodes.Brfalse_S, lLoopCond));
-
-				il.Append(il.Create(OpCodes.Ldloc, vItem));
-				il.Append(il.Create(OpCodes.Callvirt, getRawValRef));
-				il.Append(il.Create(OpCodes.Stloc, vRaw));
-				il.Append(il.Create(OpCodes.Ldloc, vRaw));
-				il.Append(il.Create(OpCodes.Call, stringIsNullOrEmptyMethod));
-				il.Append(il.Create(OpCodes.Brtrue_S, lLoopCond));
-
-				il.Append(il.Create(OpCodes.Ldloc, vList));
-				il.Append(il.Create(OpCodes.Ldloc, vRaw));
-				il.Append(il.Create(OpCodes.Callvirt, listAddRef));
-
-				il.Append(il.Create(OpCodes.Ldsfld, fLumaLog));
-				il.Append(il.Create(OpCodes.Ldstr, "Распознанный ШК="));
-				il.Append(il.Create(OpCodes.Ldloc, vRaw));
-				il.Append(il.Create(OpCodes.Call, strConcatRef));
-				il.Append(il.Create(OpCodes.Callvirt, logDebugRef));
-
-				il.Append(lLoopCond);
-				il.Append(il.Create(OpCodes.Callvirt, moveNextRef));
-				il.Append(il.Create(OpCodes.Brtrue_S, lLoopBody));
-				il.Append(il.Create(OpCodes.Leave_S, lAfterFinally));
-
-				il.Append(lFinallyStart);
-				il.Append(il.Create(OpCodes.Brfalse_S, lFinallyEnd));
-				il.Append(il.Create(OpCodes.Ldloc, vEnum));
-				il.Append(il.Create(OpCodes.Callvirt, disposeRef));
-				il.Append(lFinallyEnd);
-
-				il.Append(lAfterFinally);
-				il.Append(il.Create(OpCodes.Callvirt, listStringGetCount));
-				il.Append(il.Create(OpCodes.Ldc_I4_0));
-				il.Append(il.Create(OpCodes.Ble_S, lLeaveEnd));
-
-				il.Append(il.Create(OpCodes.Ldarg_0));
-				il.Append(il.Create(OpCodes.Ldfld, fOnSuccessListener));
-				il.Append(il.Create(OpCodes.Brfalse_S, lLeaveEnd));
-				il.Append(il.Create(OpCodes.Ldarg_0));
-				il.Append(il.Create(OpCodes.Ldfld, fOnSuccessListener));
-				il.Append(il.Create(OpCodes.Ldloc, vList));
-				il.Append(il.Create(OpCodes.Callvirt, invokeRef));
-				il.Append(lLeaveEnd);
-
-				il.Append(lCatch);
-				il.Append(il.Create(OpCodes.Ldsfld, fLumaLog));
-				il.Append(il.Create(OpCodes.Ldloc, vEx));
-				il.Append(il.Create(OpCodes.Ldstr, "LuminosityAnalyzer.OnSuccess failed"));
-				il.Append(il.Create(OpCodes.Callvirt, logErrorExMethod));
-				il.Append(il.Create(OpCodes.Leave_S, lEnd));
-
-				il.Append(lEnd);
-
-				onSuccessMethod.Body.ExceptionHandlers.Add(new ExceptionHandler(ExceptionHandlerType.Finally)
-				{
-					TryStart = lInnerTryStart,
-					TryEnd = lFinallyStart,
-					HandlerStart = lFinallyStart,
-					HandlerEnd = lAfterFinally
-				});
-				onSuccessMethod.Body.ExceptionHandlers.Add(new ExceptionHandler(ExceptionHandlerType.Catch)
-				{
-					CatchType = exceptionTypeRef,
-					TryStart = lTryStart,
-					TryEnd = lCatch,
-					HandlerStart = lCatch,
-					HandlerEnd = lEnd
-				});
-			}
-
-			// 10c. Patch OnCompleteListener.OnComplete: guard null _image and wrap Close() in try/catch
-			{
-				var closeImageRef = onCompleteMethod.Body.Instructions.Select(i => i.Operand as MethodReference).First(mr => mr != null && mr.Name == "Close");
-				var il = onCompleteMethod.Body.GetILProcessor();
-				il.Body.Instructions.Clear();
-				il.Body.ExceptionHandlers.Clear();
-				var lTryStart = il.Create(OpCodes.Ldarg_0);
-				var lEnd = il.Create(OpCodes.Ret);
-				var lLeaveEnd = il.Create(OpCodes.Leave_S, lEnd);
-				var lCatch = il.Create(OpCodes.Pop);
-				il.Append(lTryStart);
-				il.Append(il.Create(OpCodes.Ldfld, fOnCompleteImage));
-				il.Append(il.Create(OpCodes.Brfalse_S, lLeaveEnd));
-				il.Append(il.Create(OpCodes.Ldarg_0));
-				il.Append(il.Create(OpCodes.Ldfld, fOnCompleteImage));
-				il.Append(il.Create(OpCodes.Callvirt, closeImageRef));
-				il.Append(lLeaveEnd);
-				il.Append(lCatch);
-				il.Append(il.Create(OpCodes.Leave_S, lEnd));
-				il.Append(lEnd);
-				onCompleteMethod.Body.ExceptionHandlers.Add(new ExceptionHandler(ExceptionHandlerType.Catch)
-				{
-					CatchType = exceptionTypeRef,
-					TryStart = lTryStart,
-					TryEnd = lCatch,
-					HandlerStart = lCatch,
-					HandlerEnd = lEnd
-				});
-			}
 		}
 
 		asm.Write(outputDll);
